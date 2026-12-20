@@ -2,6 +2,25 @@
 
 ME shows how much work and travel it takes to pay for a purchase. A €60 purchase might cost **1d 2h**. Open the label to see the exact hours and minutes, the work and travel split, the share of your monthly spending money and, for monthly subscriptions, the yearly time commitment.
 
+<table>
+  <tr>
+    <td align="center">
+      <a href="me/media/amazon-product.jpeg"><img src="me/media/amazon-product.jpeg" width="287" alt="Amazon product page showing 3 months and 13 workdays beside the deal price"></a><br>
+      Product page
+    </td>
+    <td align="center">
+      <a href="me/media/amazon-grid.jpeg"><img src="me/media/amazon-grid.jpeg" width="281" alt="Amazon product grid with work time beside each price"></a><br>
+      Compare prices
+    </td>
+    <td align="center">
+      <a href="me/media/settings.png"><img src="me/media/settings.png" width="103" alt="ME settings with take-home pay and fixed costs hidden"></a><br>
+      Settings
+    </td>
+  </tr>
+</table>
+
+Select a screenshot to view it at full size.
+
 ## Install on desktop Chrome or Edge
 
 **[Download ME v0.1.0 for Chrome and Edge (ZIP)](https://github.com/elviin/me/releases/download/v0.1.0/ME-extension.zip)**
@@ -19,8 +38,6 @@ ME needs access to shopping pages to find prices. By default, it runs on all web
 **Updates are manual.** Extract the newer ZIP, replace the files in the same folder, then click **Reload** on ME’s card on the extensions page. Refresh your shopping tabs.
 
 ## Using ME
-
-![ME settings with take-home pay and fixed costs hidden](me/media/settings.png)
 
 Use the toolbar popup to pause ME everywhere, pause a single site or enter a price in the calculator. Pausing removes the labels immediately.
 
