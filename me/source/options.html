@@ -1,28 +1,168 @@
-<!DOCTYPE html>
-<html>
-<head><title>My Test Extension Options</title></head>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ME · Work time</title>
+  <link rel="stylesheet" href="ui.css">
+  <script defer src="options.js"></script>
+</head>
 <body>
-
-<p style="font-size:20px; margin-top:5px; margin:5px 0"> Net income per month (EUR):</p>  
-<input type="number" value="3000" name="income" min="1" max="10000" id="income" style="display:block; font-size:20px;">
-
-<p style="font-size:20px; margin-top:5px; margin:5px 0"> Fixed costs of living per month (EUR):</p>  
-<input type="number" name="costs" value="2000" min="1" max="10000" id="costs" style="display:block; font-size:20px;">
-
-<p style="font-size:20px; margin-top:5px; margin:5px 0"> Number of working hours per day:</p>  
-<input type="number" name="hours_per_day" value="9" min="24" max="5" id="hours_per_day" style="display:block; font-size:20px;">
-
-<p style="font-size:20px; margin-top:5px; margin:5px 0"> Number of working hours per month:</p>  
-<input type="number" name="hours_per_month" value="160" min="500" max="5" id="hours_per_month" style="display:block; font-size:20px;">
-
-<p style="font-size:20px; margin-top:5px; margin:5px 0"> Number of hours spent commuting to work per day:</p>
-<input type="number" name="commuting" value="1" min="1" max="10" id="commuting" style="display:block; font-size:20px;">
-
-<p>
-<div id="status"></div>
-<button id="save" style="font-size:20px;">Save</button>
-</p>
-
-<script src="options.js"></script>
+  <template id="eye">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+      <circle cx="12" cy="12" r="3"/>
+      <path class="slash" d="M3 3L21 21"/>
+    </svg>
+  </template>
+  <main class="settings">
+    <div class="topbar">
+      <header><img src="wordmark.svg" width="46" height="30" alt="ME"><span data-i18n="tagline">Prices in hours of work</span></header>
+      <label class="language" data-i18n="language">Language
+        <select id="language"><option value="auto" data-i18n="browserLanguage">Browser language</option></select>
+      </label>
+    </div>
+    <h1 data-i18n="heading">What does an hour buy?</h1>
+    <p data-i18n="subheading">Use a typical month. ME includes your round trips to work and sets aside fixed costs.</p>
+    <div id="unavailable" hidden>
+      <p role="alert" data-i18n="unavailable">Your saved budget could not be opened. Check your Keychain access and try again. Your settings have been preserved.</p>
+      <button id="retry" type="button" data-i18n="retry">Retry access</button>
+    </div>
+    <form id="settings" hidden autocomplete="off">
+      <div class="fields">
+        <fieldset>
+          <legend data-i18n="budget">Monthly budget</legend>
+          <div class="lock-panel" id="lockPanel" hidden>
+            <p id="lockNote" role="status">Private budget locked</p>
+            <button type="button" id="unlock" data-i18n="unlock">Unlock for 30 seconds</button>
+          </div>
+          <label data-i18n="currency">Income currency<select name="currency"></select></label>
+          <div class="pair budget-fields">
+            <div>
+              <label for="income" data-i18n="income">Take-home pay</label>
+              <div class="private-field">
+                <input id="income" type="number" name="income" min="0.01" step="any" autocomplete="off" required>
+                <button type="button" aria-controls="income" aria-label="Show take-home pay" data-aria="showIncome"></button>
+              </div>
+            </div>
+            <div>
+              <label for="costs" data-i18n="costs">Fixed costs</label>
+              <div class="private-field">
+                <input id="costs" type="number" name="costs" min="0" step="any" autocomplete="off" required>
+                <button type="button" aria-controls="costs" aria-label="Show fixed costs" data-aria="showCosts"></button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="schedule">Work &amp; travel</legend>
+          <div class="pair">
+            <label data-i18n="hours">Hours per month<input type="number" name="hours" min="0.01" max="744" step="any" required></label>
+            <label data-i18n="days">Workdays per month<input type="number" name="workdays" min="1" max="31" required></label>
+          </div>
+          <div class="pair">
+            <label data-i18n="trips">Commute days<input type="number" name="trips" min="0" max="31" required></label>
+            <label data-i18n="minutes">Minutes round trip<input type="number" name="minutes" min="0" max="1440" step="any" required></label>
+          </div>
+        </fieldset>
+        <label data-i18n="dollar">When a shop shows only $<select name="dollar"></select></label>
+        <div>
+          <label data-i18n="storage">Store take-home pay and fixed costs
+            <select name="storage">
+              <option value="local" data-i18n="local">Standard · Browser storage</option>
+              <option value="keychain" data-i18n="keychain">Secure · Apple Keychain</option>
+              <option value="private" data-i18n="private">Private · Require authentication</option>
+            </select>
+          </label>
+          <p class="note" id="storageNote"></p>
+          <code id="install" dir="ltr" hidden></code>
+        </div>
+      </div>
+      <aside>
+        <section class="summary" aria-live="polite">
+          <div class="eyebrow" data-i18n="hourly">Spending money per hour</div>
+          <strong id="hourly">—</strong>
+          <div class="split"><span id="work"></span><span id="travel"></span></div>
+          <div class="row"><span data-i18n="balance">After fixed costs</span><b id="balance">—</b></div>
+          <div class="row"><span data-i18n="work">Work</span><b id="workTime">—</b></div>
+          <div class="row"><span data-i18n="commute">Commute</span><b id="commuteTime">—</b></div>
+          <div class="row"><span data-i18n="averageDay">Average workday incl. travel</span><b id="dayTime">—</b></div>
+          <div class="example" id="example" hidden>
+            <div class="eyebrow" data-i18n="onPage">On a shopping page</div>
+            <div class="sample"><span id="price">—</span><span class="time-badge" id="badge">—</span></div>
+          </div>
+          <p id="privacy" class="note" data-i18n="previewNote">Reveal both amounts to see the financial preview.</p>
+        </section>
+        <fieldset class="appearance">
+          <legend data-i18n="badge">Price badge</legend>
+          <div class="badge-mode" role="radiogroup" aria-label="Show beside prices" data-aria="beside">
+            <label><input type="radio" name="badgeMode" value="time" checked><span data-i18n="time">Work time</span></label>
+            <label><input type="radio" name="badgeMode" value="share"><span data-i18n="share">% of balance</span></label>
+          </div>
+          <p class="note" id="modeNote" hidden data-i18n="modeNote">Each price is a percentage of the money you have left each month after fixed costs.</p>
+          <label class="toggle" data-i18n="replace">Replace original price<input type="checkbox" name="replacePrice" role="switch"></label>
+          <label class="toggle" data-i18n="showIcon">Show app icon<input type="checkbox" name="showIcon" role="switch" checked></label>
+          <div class="pair">
+            <label data-i18n="background">Background
+              <select name="badgeColor">
+                <option value="auto" data-i18n="mint">Mint · auto</option>
+                <option value="#bfe4ff" data-i18n="sky">Sky</option>
+                <option value="#e2d4ff" data-i18n="lavender">Lavender</option>
+                <option value="#ffe19c" data-i18n="amber">Amber</option>
+                <option value="#ffcbd8" data-i18n="rose">Rose</option>
+                <option value="#26313d" data-i18n="charcoal">Charcoal</option>
+                <option value="custom" data-i18n="custom">Custom…</option>
+              </select>
+            </label>
+            <div class="badge-demo">
+              <span data-i18n="example">Example</span><span class="time-badge" id="demo">4h 30m</span>
+              <input name="customColor" type="color" aria-label="Custom badge background" data-aria="customColor" value="#244c91" hidden>
+            </div>
+          </div>
+          <div class="pair">
+            <label data-i18n="font">Font
+              <select name="badgeFont">
+                <option value="system" data-i18n="system">System</option>
+                <option value="arial">Arial</option>
+                <option value="verdana">Verdana</option>
+                <option value="georgia">Georgia</option>
+                <option value="mono" data-i18n="mono">Monospace</option>
+              </select>
+            </label>
+            <label data-i18n="size">Font size
+              <select name="badgeSize">
+                <option value="auto" data-i18n="auto">Auto</option>
+                <option value="10">10 px</option>
+                <option value="12">12 px</option>
+                <option value="14">14 px</option>
+                <option value="16">16 px</option>
+                <option value="18">18 px</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+        <p id="issue" role="alert"></p>
+        <button class="primary" type="submit" data-i18n="save">Save settings</button>
+        <div id="status" role="status"></div>
+        <p class="note" data-i18n="privacy">Your budget stays on this device. ME checks public ECB rates via Frankfurter without sending your pay, prices or browsing history.</p>
+      </aside>
+    </form>
+    <section class="sites" aria-labelledby="sitesHeading">
+      <h2 id="sitesHeading" data-i18n="sites">Website access</h2>
+      <p class="note" data-i18n="siteNote">Changes apply immediately to this exact hostname. The toolbar switch updates the active list.</p>
+      <label data-i18n="siteMode">Show price badges on
+        <select id="mode">
+          <option value="all" data-i18n="all">All sites except blocked sites</option>
+          <option value="only" data-i18n="only">Only allowed sites</option>
+        </select>
+      </label>
+      <form id="siteForm">
+        <label><span id="listTitle" data-i18n="blocked">Blocked sites</span><input id="domain" dir="ltr" placeholder="www.example.com" autocomplete="off" required></label>
+        <button type="submit" data-i18n="addSite">Add site</button>
+      </form>
+      <p id="siteIssue" role="alert"></p>
+      <ul id="siteList"></ul>
+    </section>
+  </main>
 </body>
 </html>

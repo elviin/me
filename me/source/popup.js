@@ -1,49 +1,67 @@
-function main(items) {
-	var global = items.global || { };
+import { t, rateLabel } from './i18n.js';
+import { estimate, duration, effort, money, monthlyShare } from './model.js';
+import { profiles } from './vault.js';
+import { setSiteEnabled, siteEnabled, siteKeys } from './sites.js';
+import { fillCurrency, initLanguage } from './ui.js';
 
-	$('#toggle_enable').click(function() {
-		this.innerText = this.innerText == 'DISABLED' ? 'ENABLED' : 'DISABLED';
-		if( this.innerText == 'ENABLED' ) {
-			$(this).css('color', '#00AA00');
-			chrome.browserAction.setIcon( { path: 'images/icon_19.png' } );
-		}
-		else {
-			$(this).css('color', '#CC0000');
-			chrome.browserAction.setIcon( { path: 'images/icon_19_disabled.png' } );
-		}
-	}).click().click(); // Initialize to DISABLED.
-	// But enable if it gotta be enabled (the timeout is because setIcon sometimes doesn't catch up fast enough and also fuck abusing async methods when unnecessary)
-	if(global.enabled) setTimeout( function() { $('#toggle_enable').click() }, 10 );
-	// And then bind the event that actually saves the enabled state to storage
-	$('#toggle_enable').click(function() {
-		global.enabled = this.innerText == 'ENABLED';
-		chrome.tabs.query({'active': true, 'windowId': chrome.windows.WINDOW_ID_CURRENT}, function(tabs) {
-			if( global.enabled ) {
-				// Run the content script on enable since we can still do what has not been done yet
-				chrome.tabs.sendMessage(tabs[0].id, "run_cs");
-			}
-			else {
-				// Refresh on disable since we can't undo what was done
-				chrome.tabs.sendMessage(tabs[0].id, "refresh");
-			}
+const get = id => document.getElementById(id);
+get('open').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
 
-			chrome.storage.local.set( { global: global } );
-		});
-
-	});
-
-	$('#open_options').click(function() {
-		if (chrome.runtime.openOptionsPage) {
-	    	// New way to open options pages, if supported (Chrome 42+).
-	    	chrome.runtime.openOptionsPage();
-		} else {
-			// Reasonable fallback.
-			window.open(chrome.runtime.getURL('options.html'));
-		}
-	});
+async function setup() {
+  await initLanguage();
+  const { enabled, plan } = await profiles().load();
+  if (!plan) {
+    get('examplePrice').textContent = money(45, 'EUR');
+    get('exampleTime').textContent = duration(270);
+    get('exampleRate').textContent = t('exampleRate', { amount: money(10, 'EUR') });
+    get('intro').hidden = false;
+    return;
+  }
+  get('open').textContent = t('edit');
+  get('controls').hidden = false;
+  get('enabled').checked = enabled;
+  get('site').disabled = !enabled;
+  get('enabled').onchange = async () => {
+    get('site').disabled = !get('enabled').checked;
+    await chrome.storage.local.set({ enabled: get('enabled').checked });
+  };
+  showSite();
+  fillCurrency(get('currency'), plan.currency);
+  let snapshot;
+  function convert() {
+    const price = { amount: get('amount').valueAsNumber, currency: get('currency').value };
+    const value = estimate(price, plan, snapshot);
+    get('time').textContent = value ? effort(value.minutes, plan) : '—';
+    const exact = value && value.minutes >= plan.total / plan.workdays ? duration(value.minutes) + ' · ' : '';
+    get('details').textContent = value
+      ? exact + money(value.amount, plan.currency) + ' · ' + t('shareValue', { share: monthlyShare(value.minutes, plan) })
+      : price.amount > 0 ? t('noRate') : t('positive');
+  }
+  get('amount').oninput = get('currency').onchange = convert;
+  convert();
+  get('rates').textContent = t('checking');
+  snapshot = (await chrome.runtime.sendMessage('configuration').catch(() => null))?.snapshot;
+  get('rates').textContent = snapshot ? rateLabel(snapshot.date) : t('noRates');
+  convert();
 }
 
-
-$(document).ready(function() {
-	chrome.storage.local.get('global', main);
+async function showSite() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) return;
+  const host = await chrome.tabs.sendMessage(tab.id, 'hostname').catch(() => null);
+  if (!host) return;
+  const sites = await chrome.storage.local.get(siteKeys);
+  get('host').textContent = host;
+  const site = get('site');
+  site.parentElement.hidden = false;
+  site.checked = siteEnabled(sites, host);
+  site.onchange = async () => {
+    try { await setSiteEnabled(host, site.checked); }
+    catch { site.checked = !site.checked; }
+  };
+}
+setup().catch(() => {
+  get('intro').hidden = false;
+  get('intro').textContent = t('popupError');
+  get('open').textContent = t('openSettings');
 });

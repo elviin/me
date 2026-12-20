@@ -1,0 +1,8 @@
+// The service worker has no matchMedia. Report the browser colour scheme
+// from extension views and tabs without sending page content.
+const theme = matchMedia('(prefers-color-scheme: dark)');
+function syncToolbar() {
+  if (chrome.runtime.id) chrome.runtime.sendMessage({ type: 'toolbar', dark: theme.matches }).catch(() => {});
+}
+theme.addEventListener('change', syncToolbar);
+syncToolbar();
