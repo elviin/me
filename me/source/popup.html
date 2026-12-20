@@ -1,17 +1,38 @@
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<script type="text/javascript" src="jquery-2.1.4.min.js"></script>
-	<script type="text/javascript" src="popup.js"></script>
-	<link rel="stylesheet" href="popup.css">
-	<title>Converter to ME</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ME · Work time</title>
+  <link rel="stylesheet" href="ui.css">
+  <script defer src="popup.js"></script>
 </head>
-
-<body>
-<div id="banner"></div>
-<ul class="vmenu">
-<li id="toggle_enable">DISABLED</li>
-<li id="open_options">SETTINGS</li>
-</ul>
+<body class="popup">
+  <main>
+    <header><img src="wordmark.svg" width="46" height="30" alt="ME"><span data-i18n="tagline">Prices in hours of work</span></header>
+    <section id="intro" hidden>
+      <h1 data-i18n="intro">What does it cost in time?</h1>
+      <div class="sample"><span id="examplePrice">€45.00</span><span id="exampleTime" class="time-badge">4h 30m</span></div>
+      <p id="exampleRate" class="note">Example with €10 left per hour</p>
+      <p data-i18n="introBody">Enter your take-home pay, fixed costs and commute to see your own estimates as you shop.</p>
+    </section>
+    <section id="controls" hidden>
+      <label class="toggle" data-i18n="showBadges">Show price badges<input type="checkbox" role="switch" id="enabled"></label>
+      <label class="toggle" hidden><span id="host" dir="ltr"></span><input type="checkbox" role="switch" id="site"></label>
+      <section class="summary">
+        <div class="eyebrow" data-i18n="calculator">Quick conversion</div>
+        <div class="calculator">
+          <input type="number" aria-label="Price" data-aria="price" min="0" step="any" value="100" id="amount">
+          <select aria-label="Price currency" data-aria="priceCurrency" id="currency"></select>
+        </div>
+        <div aria-live="polite">
+          <strong id="time">—</strong>
+          <div id="details"></div>
+        </div>
+      </section>
+      <p class="note" id="rates"></p>
+    </section>
+    <button class="primary" id="open" data-i18n="setup">Set up ME</button>
+  </main>
 </body>
 </html>

@@ -1,47 +1,123 @@
-# ME - a Chrome extension showing the real effort to pay for products
+# ME · Prices in hours of work
 
-In the following screenshot from amazon.com, you can see that in order to get the iPhone 14 Max, you need to work extra 15 to 16 days given the income configuration (see Configuration).
+ME shows how much work and travel it takes to pay for a purchase. A €60 purchase might cost **1d 2h**. Open the label to see the exact hours and minutes, the work and travel split, the share of your monthly spending money and, for monthly subscriptions, the yearly time commitment.
 
-- M - months
-- D - days
-- H - hours
-- M - minutes
+![ME settings with take-home pay and fixed costs hidden](me/media/settings.png)
 
-15D 7H (6H 18M) Means that you have to work extra 15 days and 7 hours in order to get the iPhone 14 Max. But you gain with it a super discount of 6 hours and 18 minutes. 
+ME follows the browser language by default. Choose English, Czech, German, French, Simplified Chinese, Spanish or Arabic under **Language** in settings. This updates open shopping tabs immediately and leaves your budget and currency unchanged. Unsupported browser languages fall back to English. The browser manages the extension listing language and iOS uses the device language for the welcome screen.
 
-<img width="1129" alt="CleanShot 2023-08-12 at 08 45 13@2x" src="https://github.com/elviin/me/assets/5015556/c8d0a0a8-7b17-48df-9921-d49bdb1a3fb4">
-The extension does not differentiate among different figures on the web page. It still needs to be fixed, as many other things:)
+The eye button beside each amount lets you show or hide it independently. Reveal both amounts to see the hourly rate, balance and sample price. The amounts hide again after 30 seconds, when you save or when you switch tabs. Shopping pages and the popup still display estimates.
 
-### Description
-This is an experimental hacked project. A new currency **ME** that helps us to understand our value. A test application that is giving customers a different perspective about values of the goods available online. The extension parses the prices in web pages of the online shops and translates them into the time that we need to spend in work in order to make money to buy the item. You can try to visit e.g. Amazon.de or Zalando.de.
+Under **Price badge**, choose **Work time** (the default) or **% of balance**. With €1,000 available after fixed costs, a €50 purchase shows **5%**. The badge shows one value at a time. Open the breakdown to see both.
 
-### Installation
-The extension works only in Chrome for sure. In or der to use it, you can simply download the archive from github, and add the `me/source` folder into Chrome in the development mode as an extension.
+ME normally keeps the shop’s price visible and can put the badge on a second line in narrow cards. Turn on **Replace original price** to hide recognized amounts and show only the badge. This changes the display while ME is active. The shop still has the original price. Switch off replacement or pause ME to restore it.
 
-<img width="571" alt="CleanShot 2023-08-12 at 08 35 04@2x" src="https://github.com/elviin/me/assets/5015556/7602e7d3-9bdb-4f18-837b-c41009d1ed38">
+Choose a font, size and background colour. Turn off **Show app icon** for a text-only badge in either mode. **Auto** uses 12 px text and smaller type in tight spaces. Choose a fixed size from 10 to 18 px for more control. Mint follows the system theme. For a custom colour, ME automatically picks light or dark text. The example uses a fixed value so you can preview the style while keeping your finances hidden. Save to apply it to open shopping tabs.
 
-### Configuration
-<img width="300" alt="CleanShot 2023-08-12 at 08 35 04@2x" src="https://github.com/elviin/me/assets/5015556/25be3938-1a99-4b67-8389-2440aef32307">
+## Try it locally
 
-In the settings, fill in the data necessary for the correct functionality of the extension:
-- Net income per month (EUR):
-- Fixed costs of living per month (EUR):
-- Number of working hours per day:
-- Number of working hours per month:
-- Number of hours spent commuting to work per day:
+Use Node.js 22 or newer and npm. From the repository root, run
 
-<img width="400" alt="CleanShot 2023-08-12 at 08 32 05@2x" src="https://github.com/elviin/me/assets/5015556/5a93211e-8626-4140-8858-95942d01e8c6">
+```sh
+cd me
+npm ci
+npm run build
+```
 
-Tap the Save button. Without all fields filled in, the extension does not work.
+### Chrome and Microsoft Edge on desktop
 
-### Further development and benefits of the application
-The extension is in its early development phase and there are many issues, but it is already fun to see the shops from this perspective. For example you can see not only actual prices but also discounts presented in the time you have to spend in your work in order to buy it.
+1. Visit `chrome://extensions` or `edge://extensions` and turn on Developer mode.
+2. Choose **Load unpacked** and select **me/distribution**. The build bundles the source modules into this folder.
+3. Open ME in the toolbar and choose **Set up ME**. Save a budget, then open a shop or reload an existing shopping tab.
+4. Use the popup to pause ME globally, pause a single hostname or enter any price in the calculator. Switching off removes the labels without reloading the page.
 
-The extension can be very useful also in pages offering other products, like insurance, hypothek or loans. That perspective gives another dimension of understanding the offort to consume different products and be careful about accepting the costs. 
+This is a Manifest V3 development build. Chrome for Android [doesn’t support installing extensions](https://support.google.com/chrome_webstore/answer/1698338?hl=en).
 
+For official distribution, see the [Chrome, Edge and Safari release plan](me/RELEASE.md). The plan covers registration, review materials and the remaining work for a native macOS Safari app.
 
+### Safari on iPhone and iPad
 
-### How to install the extension in Chrome
-The extension is not yet available in the Chrome store. Please follow this guide how to install the extension manually
-https://www.cnet.com/how-to/how-to-install-chrome-extensions-manually/
+On macOS with Xcode and an iOS Simulator runtime, run the following from `me/`.
 
+```sh
+npm run build:ios
+open ios/generated/ME/ME.xcodeproj
+```
+
+The [Safari web extension packager](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari) creates an iOS host referencing the same built files. Choose the **ME** scheme and an iPhone or iPad simulator, then run. In Settings, find Safari → Extensions and enable ME. Open a shop in Safari, allow website access and choose ME from the page menu.
+
+The generated Xcode project is local build output. Edit the shared extension in `me/source` and the iOS welcome screen in `me/safari`. Rebuild after edits. If files are added or renamed, regenerate the project in a fresh output directory so Xcode references the new files. For a physical device or store submission, configure your signing team and unique bundle identifiers for both targets. The simulator build is unsigned.
+
+<img src="me/media/iphone.png" alt="ME setup on an iPhone simulator" width="270">
+
+## How the estimate works
+
+- Start with take-home pay minus fixed monthly costs. The two values use your income currency.
+- Add paid work time and the round-trip travel time for the days you actually commute. For remote work enter zero commute days.
+- Convert a price into the income currency, divide it by the remaining monthly money and multiply by the total time. Round once to the nearest minute. A positive purchase under half a minute displays as **&lt;1 min**.
+
+For example, €3,000 take-home pay less €2,000 fixed costs leaves €1,000. With 160 work hours and ten 30-minute round trips, €60 represents 6% of 165 hours. That’s 9h 36m working and 18m traveling. Over 20 workdays, a typical day takes 8h 15m including travel. ME rounds the 9h 54m total to **1d 2h** on the badge. If fixed costs consume all take-home pay, ME suppresses estimates.
+
+Larger estimates use workdays, work months and years of 12 work months. Set **Workdays per month** independently of **Commute days**. Older profiles default to 20 workdays or the number of commute days, whichever is higher. Legacy EUR profiles keep their assumption of 20 round trips. Settings carry over when the browser preserves the same extension identity and local storage.
+
+## Currencies and detection
+
+ME supports 30 currency codes including EUR, USD, GBP, CZK, PLN, CHF, JPY and INR. The background worker checks [Frankfurter’s ECB feed](https://frankfurter.dev/) on demand, reusing a successful response for six hours. [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) normally update on working days. The displayed date is the publication date. Card fees, spreads and intraday movement can change the final amount.
+
+After a failed request, ME retries on the next use after an hour. It accepts a cached table up to seven days old. Missing rates suppress affected conversions. Prices in the income currency still work offline.
+
+For prices such as **19 998,-** without a currency symbol, ME uses CZK when the shop declares CZK in its price metadata or when the site uses a `.cz` domain and provides no currency. Explicit currency symbols and codes take precedence over the domain.
+
+ME recognizes currency codes, common symbols and some structured price markup. Choose the meaning of a bare dollar sign or skip it. ME can combine nearby price fragments, including a separate currency symbol, a decimal separator and superscript cents. It checks a small group of formatting elements and keeps links and table cells separate. It skips plain numbers, multiple prices in one text node and many ambiguous formats. Complex layouts, images, embedded frames and closed shadow trees can be missed. For prices inside links or buttons the label stays passive to preserve the original action. Use the popup calculator for these cases.
+
+## Website access
+
+Choose **All sites except blocked sites** or **Only allowed sites** in settings. Add a hostname or paste a web address. ME stores only the exact hostname, so `shop.example.com` and `www.example.com` have separate rules. Switching modes preserves both lists. The toolbar’s site switch edits the active list. Changes apply immediately to open pages.
+
+The content script runs in the top frame of HTTP and HTTPS pages where the browser grants access. This allows automatic price detection and updates on dynamic pages. Restrict website access in the browser for finer control. An in-app pause stops the annotations but does not revoke the browser permission.
+
+## Privacy and storage
+
+ME stores your settings, site lists and exchange rates in the local browser profile. By default this includes take-home pay and fixed costs. There is no account, analytics or browser sync. The rate request uses a fixed public URL without cookies, a referrer, your budget, prices or shopping URLs. As with other web requests the rate service can see your IP address.
+
+Under **Store take-home pay and fixed costs**, choose a mode and save.
+
+- **Standard** stores amounts locally in the browser profile. Masking protects the screen only.
+- **Secure** stores amounts in Apple Keychain. ME reads them automatically to calculate the rate.
+- **Private** stores amounts and the calculated hourly rate in separate Keychain entries. ME can read the rate automatically. Unlocking the amounts, saving the private budget or moving it to another mode requires device authentication. Locking clears the amounts from the form and discards unsaved budget edits. Badge settings can be changed while locked.
+
+On **iPhone and iPad**, the Safari extension includes the driver. Private amounts require a device passcode and a device-only Keychain item with user presence. On **macOS**, the helper checks [device owner authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication) before it reads or writes Private amounts. This check is enforced by the helper. The [macOS login Keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) entry itself has no additional biometric requirement. Other desktop platforms use Standard.
+
+For stable Chrome or Edge on macOS, install or update the helper before using Private. With Xcode installed, run the command shown in settings from the repository’s `me/` folder. Replace `EXTENSION_ID` in `npm run install:keychain -- EXTENSION_ID chrome` with ME’s ID. For Edge, use `edge` as the last argument. Grant native messaging access when saving. The helper is separate from the desktop ZIP.
+
+ME verifies a new Keychain item before replacing the locally stored amounts with a reference. If the vault is unavailable, ME skips estimates and keeps the selected storage mode. To switch back, choose local storage and save while Keychain is available. Do this before uninstalling to remove the referenced item. Uninstalling directly can leave an item in Keychain. Migration cannot erase old backups.
+
+ME’s content script receives a derived rate and schedule information for calculations. It does not need your income or fixed costs. The rate and schedule together reveal your disposable monthly balance. Someone who sees a price with a time or percentage can also infer the rate or balance. Pause ME from the toolbar before sharing your screen if that matters to you.
+
+## Development
+
+From `me/`, run
+
+```sh
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+The Node suite covers budget math, workday formatting, legacy preferences, parsing, currency conversion, offline behavior, site rules and vault migration. Playwright loads the built extension into a fresh Chromium profile with a simulated store and a fixed exchange rate. It checks setup, a narrow screen, dynamic prices, site and global switches, checkout inputs, Amazon prices, CHECK24 bars and narrow shopping cards. Screenshots go to `me/test-results/`.
+
+An optional [GitHub Actions workflow](me/test/extension.yml.example) runs both suites on Ubuntu. To enable it, copy the template to `.github/workflows/extension.yml` at the repository root.
+
+The shared catalogs in `me/source/locales` supply interface text, manifest translations and the localized iOS resources. Preserve placeholders such as `{amount}` and the plural categories for each language. Tests check catalog completeness, language changes, right-to-left layout and listings that become visible after a dialog closes.
+
+The storage interface in `source/vault.js` accepts drivers with `read`, `write` and `remove` operations. Private adds `rate`. Both Apple transports share `native/Keychain.swift`. Browser tests simulate native authentication responses and verify locking, cancellation and clearing the form. To test Secure mode with a temporary synthetic macOS Keychain record, run
+
+```sh
+mkdir -p test-results
+xcrun swiftc native/Keychain.swift test/KeychainCheck.swift -o test-results/me-keychain-check
+./test-results/me-keychain-check
+```
+
+See the [icon replacement prompt](me/ICON-PROMPT.md) for asset sizes. Run `node scripts/icons.js` to regenerate extension, toolbar and iOS icons from the same ME wordmark used in headers and badges. The extension ships no runtime npm dependencies.
+
+The existing [MIT license notice](me/source/LICENSE) credits Giovinazzo Kevin and ships in the extension bundle.
