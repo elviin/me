@@ -2,7 +2,27 @@
 
 ME shows how much work and travel it takes to pay for a purchase. A €60 purchase might cost **1d 2h**. Open the label to see the exact hours and minutes, the work and travel split, the share of your monthly spending money and, for monthly subscriptions, the yearly time commitment.
 
+## Install on desktop Chrome or Edge
+
+**[Download ME v0.1.0 for Chrome and Edge (ZIP)](https://github.com/elviin/me/releases/download/v0.1.0/ME-extension.zip)**
+
+Use the link above to install ME without a browser store or build step. GitHub’s **Code → Download ZIP** contains the source code.
+
+1. Extract the ZIP into a folder you’ll keep, such as `Documents/ME`. Chrome and Edge load the extension from this folder.
+2. In the address bar, enter `chrome://extensions` for Chrome or `edge://extensions` for Edge.
+3. Turn on **Developer mode** and click **Load unpacked**. Select the extracted folder containing `manifest.json`.
+4. Open the puzzle-piece menu in the toolbar, select **ME** and choose **Set up ME**. Enter your monthly budget and work schedule, then save.
+5. Reload any open shopping tabs. Look for an ME badge beside a price.
+
+ME needs access to shopping pages to find prices. By default, it runs on all websites the browser allows. Choose **Only allowed sites** in settings to limit where badges appear. **Standard** saves your budget in this browser profile. The optional macOS Keychain helper is separate. See [Privacy and storage](#privacy-and-storage).
+
+**Updates are manual.** Extract the newer ZIP, replace the files in the same folder, then click **Reload** on ME’s card on the extensions page. Refresh your shopping tabs.
+
+## Using ME
+
 ![ME settings with take-home pay and fixed costs hidden](me/media/settings.png)
+
+Use the toolbar popup to pause ME everywhere, pause a single site or enter a price in the calculator. Pausing removes the labels immediately.
 
 ME follows the browser language by default. Choose English, Czech, German, French, Simplified Chinese, Spanish or Arabic under **Language** in settings. This updates open shopping tabs immediately and leaves your budget and currency unchanged. Unsupported browser languages fall back to English. The browser manages the extension listing language and iOS uses the device language for the welcome screen.
 
@@ -14,7 +34,7 @@ ME normally keeps the shop’s price visible and can put the badge on a second l
 
 Choose a font, size and background colour. Turn off **Show app icon** for a text-only badge in either mode. **Auto** uses 12 px text and smaller type in tight spaces. Choose a fixed size from 10 to 18 px for more control. Mint follows the system theme. For a custom colour, ME automatically picks light or dark text. The example uses a fixed value so you can preview the style while keeping your finances hidden. Save to apply it to open shopping tabs.
 
-## Try it locally
+## Build from source
 
 Use Node.js 22 or newer and npm. From the repository root, run
 
@@ -26,10 +46,7 @@ npm run build
 
 ### Chrome and Microsoft Edge on desktop
 
-1. Visit `chrome://extensions` or `edge://extensions` and turn on Developer mode.
-2. Choose **Load unpacked** and select **me/distribution**. The build bundles the source modules into this folder.
-3. Open ME in the toolbar and choose **Set up ME**. Save a budget, then open a shop or reload an existing shopping tab.
-4. Use the popup to pause ME globally, pause a single hostname or enter any price in the calculator. Switching off removes the labels without reloading the page.
+Follow the [desktop installation steps](#install-on-desktop-chrome-or-edge) starting at step 2. Select `me/distribution` when you click **Load unpacked**.
 
 This is a Manifest V3 development build. Chrome for Android [doesn’t support installing extensions](https://support.google.com/chrome_webstore/answer/1698338?hl=en).
 
