@@ -23,9 +23,11 @@ Select a screenshot to view it at full size.
 
 ## Try ME without installing it
 
-Open [ME-playground.html](me/playground/ME-playground.html) on GitHub, click **Download raw file**, then open the downloaded file in your browser. The demo runs offline with a sample budget and fixed exchange rates. It never reads or changes your extension settings.
+**[Open the live price playground →](https://elviin.github.io/me/)**
 
 Enter a price or choose an example. Drag the padding and opacity sliders to see the badge change, or try the same amount in seven languages. Click a badge to see the calculation.
+
+The playground uses a sample budget and fixed exchange rates. It never reads or changes your extension settings. To use it offline, open [ME-playground.html](docs/ME-playground.html) on GitHub, click **Download raw file**, then open the downloaded file in your browser.
 
 ## Install on desktop Chrome or Edge
 
@@ -124,7 +126,7 @@ ME keeps links and table cells separate. It skips plain numbers and ambiguous co
 
 ## Website access
 
-ME always skips [its own GitHub repository](https://github.com/elviin/me), including its issues, pull requests, releases and raw files. This keeps the examples intact even when GitHub is on your allowed list. Your usual site rules apply to other repositories.
+ME always skips [its own GitHub repository](https://github.com/elviin/me), including its issues, pull requests, releases and raw files, and the [live playground](https://elviin.github.io/me/). This keeps the examples intact even when GitHub is on your allowed list. Your usual site rules apply to other repositories.
 
 Choose **All sites except blocked sites** or **Only allowed sites** in settings. Add a hostname or paste a web address. ME stores only the exact hostname, so `shop.example.com` and `www.example.com` have separate rules. Switching modes preserves both lists. The toolbar’s site switch edits the active list. Changes apply immediately to open pages.
 
@@ -159,7 +161,7 @@ ME’s content script receives a derived rate and schedule information for calcu
 
 ### Price playground
 
-From `me/`, run `npm run playground` to rebuild `playground/ME-playground.html` after changing the playground or the code it bundles. Commit the updated file with the source changes. The browser suite checks that the downloadable copy is current.
+From `me/`, run `npm run playground` to rebuild `../docs/ME-playground.html` after changing the playground or the code it bundles. Commit the updated file with the source changes. GitHub Pages publishes `/docs` from `master`. The browser suite checks that the live demo and offline download share the same current build.
 
 To try the same examples with your installed extension, run `npm run playground:serve` and open [the local playground](http://127.0.0.1:4173/). Enable ME for the site and use your extension settings. Stop the local server with Ctrl+C.
 

@@ -4,7 +4,9 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { browserOptions } from './bundle.js';
 
-const template = await readFile('playground/index.html', 'utf8');
+const wordmark = await readFile('source/wordmark.svg', 'utf8');
+const template = (await readFile('playground/index.html', 'utf8'))
+  .replace('<!-- wordmark -->', wordmark.replace('<svg ', '<svg role="img" aria-label="ME" '));
 if (process.argv.includes('--serve')) {
   // Serve only the fixture page. The installed extension supplies the badges.
   createServer((request, response) => {
@@ -13,17 +15,16 @@ if (process.argv.includes('--serve')) {
     response.end(template);
   }).listen(4173, '127.0.0.1', () => console.log('Open http://127.0.0.1:4173/ with ME enabled.'));
 } else {
-  // Embed the real scanner and a sample configuration for a double-clickable file.
+  // GitHub Pages and the offline download share the same self-contained demo.
   const { outputFiles } = await build({
     ...browserOptions, entryPoints:['playground/demo.js'], write:false, minify:true,
     supported:{ 'inline-script':true },
   });
   if (/<\/script/i.test(outputFiles[0].text)) throw new Error('Unsafe inline script boundary');
-  const html = template.replace('<!-- demo -->', () =>
-    "<script>if (location.protocol === 'file:') {" + outputFiles[0].text + '}</script>');
-  const file = 'playground/ME-playground.html';
+  const html = template.replace('<!-- demo -->', () => '<script>' + outputFiles[0].text + '</script>');
+  const file = '../docs/ME-playground.html';
   if (process.argv.includes('--check')) {
-    if (await readFile(file, 'utf8') !== html) throw new Error('Rebuild the offline demo with npm run playground');
+    if (await readFile(file, 'utf8') !== html) throw new Error('Rebuild the demo with npm run playground');
   } else {
     await writeFile(file, html);
     console.log(resolve(file));

@@ -144,7 +144,7 @@ summary { cursor:pointer }
 <body>
 <div class="shell">
 <header>
-  <div class="brand"><svg viewBox="0 0 58 38" aria-label="ME" role="img"><path fill="#f97316" d="M1 33V5h8l9 15 9-15h8v28h-7V16l-8 13h-4L8 16v17zM33 5h23l-2 6H33zm0 22h23l-2 6H33zM25 14h25l-1 4H24zm-1 6h25l-1 4H23z"/></svg><h1>Price playground</h1></div>
+  <div class="brand"><!-- wordmark --><h1>Price playground</h1></div>
   <div class="buttons">
     <span id="status">Installed extension</span>
     <button class="outline" id="theme" aria-label="Change page theme"><svg id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg><svg id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
@@ -265,10 +265,8 @@ const controls = form.elements;
 const price = byId('priceInput');
 const preview = byId('livePrice');
 const language = byId('lang');
-const file = location.protocol === 'file:';
-if (file) {
-  byId('status').textContent = 'Offline demo';
-  byId('guide').textContent = 'Open ME-playground.html in this folder for the offline demo, or run npm run playground:serve from the me folder to test your installed extension.';
+if (location.protocol === 'file:') {
+  byId('guide').textContent = 'Open docs/ME-playground.html for the offline demo, or run npm run playground:serve from the me folder to test your installed extension.';
 }
 const languages = { en:'English', cs:'Czech', de:'German', fr:'French', es:'Spanish', zh:'Chinese', ar:'Arabic' };
 const scales = {
@@ -394,7 +392,7 @@ function updateHint() {
   const found = preview.querySelector('[data-me-time]');
   const hint = found ? 'Click the badge to see the breakdown.' : 'No badge here. Try a supported price with a currency.';
   if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
-  if (!file) {
+  if (!byId('connected').hidden) {
     const count = document.querySelectorAll('[data-me-time]').length;
     const label = count + (count === 1 ? ' badge' : ' badges') + ' on this page';
     if (byId('count').textContent !== label) byId('count').textContent = label;
