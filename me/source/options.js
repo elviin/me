@@ -1,7 +1,7 @@
-import { percentage, t, unit } from './i18n.js';
+import { locale, percentage, t, unit } from './i18n.js';
 import { dollars, budget, validate, duration, badgeText, money, estimate, workdaysFor } from './model.js';
 import { fillCurrency, initLanguage, localize } from './ui.js';
-import { styleBadge } from './badge.js';
+import { badgeStyle, setupBadgeControls, styleBadge } from './appearance.js';
 import { profiles } from './vault.js';
 import { hostname, setSiteEnabled, siteKeys } from './sites.js';
 
@@ -89,9 +89,18 @@ function readAppearance() {
     replace: fields.replacePrice.checked,
     showIcon: fields.showIcon.checked,
     color: color === 'custom' ? fields.customColor.value : color,
+    textColor: fields.badgeTextColor.value === 'custom' ? fields.customTextColor.value : 'auto',
+    opacity: fields.badgeOpacity.valueAsNumber,
+    padding: fields.badgePadding.valueAsNumber,
     font: fields.badgeFont.value,
     size: fields.badgeSize.value,
   };
+}
+
+function showPercent(slider, output) {
+  const label = (slider.valueAsNumber / 100).toLocaleString(locale, { style: 'percent' });
+  output.textContent = label;
+  slider.setAttribute('aria-valuetext', label);
 }
 
 function render() {
@@ -114,7 +123,10 @@ function render() {
     ? ' ' + t('helper') : '');
   get('install').hidden = !helper || isPrivate;
   fields.customColor.hidden = fields.badgeColor.value !== 'custom';
+  fields.customTextColor.hidden = fields.badgeTextColor.value !== 'custom';
   const appearance = readAppearance();
+  showPercent(fields.badgeOpacity, get('opacityValue'));
+  showPercent(fields.badgePadding, get('paddingValue'));
   get('price').hidden = appearance.replace;
   get('demo').textContent = appearance.mode === 'share' ? percentage(5) : duration(270);
   get('modeNote').hidden = appearance.mode !== 'share';
@@ -145,6 +157,7 @@ function render() {
 }
 
 async function setup() {
+  setupBadgeControls(fields.badgeFont, fields.badgeSize, fields.badgeOpacity, fields.badgePadding);
   await initLanguage();
   showSites();
   get('language').onchange = async event => {
@@ -177,9 +190,16 @@ async function setup() {
     if (!fields.badgeFont.value) fields.badgeFont.value = 'system';
     fields.badgeSize.value = appearance.size;
     if (!fields.badgeSize.value) fields.badgeSize.value = 'auto';
-    if (/^#[0-9a-f]{6}$/i.test(appearance.color)) {
-      fields.customColor.value = appearance.color;
-      fields.badgeColor.value = appearance.color;
+    const { color, textColor, opacity, padding } = badgeStyle(appearance);
+    fields.badgeOpacity.value = opacity;
+    fields.badgePadding.value = padding;
+    if (textColor) {
+      fields.customTextColor.value = textColor;
+      fields.badgeTextColor.value = 'custom';
+    }
+    if (color) {
+      fields.customColor.value = color;
+      fields.badgeColor.value = color;
       if (!fields.badgeColor.value) fields.badgeColor.value = 'custom';
     }
   }

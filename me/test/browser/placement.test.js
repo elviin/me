@@ -52,7 +52,7 @@ test('narrow cards grow vertically and replacement mode preserves original offer
     await page.screenshot({path:'test-results/' + name + '.png',clip:{x:0,y:0,width:385,height:y + height + 12}});
   };
   await screenshot('cards-grown');
-  await worker.evaluate(() => chrome.storage.local.set({ appearance: { color:'#ffe19c', size:'18' } }));
+  await worker.evaluate(() => chrome.storage.local.set({ appearance: { color:'#ffe19c', size:'18', padding:200 } }));
   await page.waitForFunction(() => [...document.querySelectorAll('section a')].every(card => {
     const badge = card.querySelector('[data-me-time]')?.getBoundingClientRect();
     const box = card.getBoundingClientRect();

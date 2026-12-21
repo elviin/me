@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ME · Price playground</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:light; --paper:#f7f6f2; --card:#fff; --ink:#22221f; --sub:#686963; --edge:#dfded7; --hot:#ff7827; --rust:#a53e0c; --soft:#fff1e2; --selected:#232521; --on:#fff; --line:#bcbcb5 }
+:root.dark { color-scheme:dark; --paper:#191a19; --card:#232422; --ink:#f7f4ed; --sub:#bbbcb5; --edge:#41423d; --hot:#ff904c; --rust:#ffae74; --soft:#4d301f; --selected:#f9f4ed; --on:#191a19; --line:#686a61 }
+body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--paper); color:var(--ink); -webkit-font-smoothing:antialiased }
+[hidden] { display:none!important }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:20px; letter-spacing:-.7px }
+h2 { font-size:21px; line-height:1.2; letter-spacing:-.65px }
+button,input,select { color:inherit; font:inherit; min-width:0; accent-color:var(--hot) }
+button,select,input[type=color],input[type=range],input[type=checkbox],summary { cursor:pointer }
+button { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0; border:0; background:none; font-weight:550; white-space:nowrap; border-radius:9px }
+button:hover { color:var(--rust) }
+button:focus-visible, input:focus-visible,select:focus-visible,summary:focus-visible { outline:3px solid var(--hot); outline-offset:3px }
+button svg, h2 svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.flex,header,.brand,.buttons { display:flex; align-items:center; gap:12px }
+.flex,header { justify-content:space-between }
+.shell { width:min(1136px,92%); margin:auto }
+header { min-height:82px; border-bottom:1px solid var(--edge); margin-bottom:30px }
+.brand>svg { width:46px; height:32px }
+.brand h1 { border-left:1px solid var(--line); padding-left:16px }
+.buttons { font-size:13px }
+#status { font-size:13px; color:var(--sub); margin-right:12px }
+#status:before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; background:#4d996a; border-radius:50%; vertical-align:2px }
+.outline { background:var(--card); border:1px solid var(--edge); border-radius:10px; height:38px; padding:0 12px }
+#theme { width:38px }
+.dark #moon, :root:not(.dark) #sun { display:none }
+main { display:grid; grid-template-columns:minmax(0,1fr) 354px; align-items:start; gap:26px; padding-bottom:40px }
+section,aside { min-width:0 }
+.card { background:var(--card); border:1px solid var(--edge); border-radius:20px; padding:24px; box-shadow:0 2px 3px #20150003 }
+.top { margin-bottom:19px }
+.segment { padding:3px; border-radius:10px; display:flex; background:var(--paper); gap:3px; font-size:13px; font-weight:550 }
+.segment button,.segment label { color:var(--sub); flex:1; padding:6px 12px; position:relative; border-radius:8px; text-align:center; cursor:pointer }
+.segment input { position:absolute; opacity:0; margin:0; inset:0; width:100%; height:100%; cursor:pointer }
+.segment label:has(:focus-visible) { outline:2px solid var(--hot) }
+.segment :is(button[aria-pressed=true],label:has(:checked)) { color:var(--ink); background:var(--card); box-shadow:0 1px 5px #22160018 }
+#width button { padding:6px 10px }
+#width svg { width:16px; height:16px }
+.entry { display:grid; grid-template-columns:minmax(0,1fr) 145px; align-items:end; gap:12px }
+label,.label,summary { font-size:13px; font-weight:560 }
+select,input[type=text] { display:block; font-size:14px; font-weight:450; line-height:1.4; width:100%; height:42px; border:1px solid var(--edge); padding:0 11px; background-color:var(--card); border-radius:9px; margin-top:7px }
+select { padding-right:26px; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.6'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E"); background-position:right 10px center; background-repeat:no-repeat; background-size:16px }
+#priceInput { font-size:16px; font-variant-numeric:tabular-nums }
+#product { display:flex; align-items:stretch; border-radius:14px; margin:20px auto 0; min-height:219px; background:var(--paper); overflow:hidden }
+.art { width:39%; flex:none; position:relative; background:radial-gradient(#9b653a2e .8px, transparent .9px) 0 0 / 13px 13px, linear-gradient(140deg,#ffe6bc,#f3c497) }
+.art svg { position:absolute; width:100%; height:100%; inset:0 }
+.copy { padding:26px; min-width:0; align-self:center; flex:1 }
+.eyebrow { font-size:10px; letter-spacing:1.65px; font-weight:750; color:var(--rust) }
+h3 { font: bold clamp(32px,3vw,42px)/1.14 Georgia,serif; letter-spacing:-1.6px; margin:6px 0 }
+.muted { color:var(--sub); font-size:14px }
+#livePrice { margin-top:20px; font-size:26px; font-weight:680; letter-spacing:-.7px; line-height:1.45; overflow-wrap:anywhere; min-height:38px; width:fit-content; max-width:100% }
+#product.narrow { width:min(205px,100%); flex-direction:column }
+.narrow .art { width:100%; height:138px }
+.narrow .copy { width:100%; padding:16px }
+.narrow #livePrice { font-size:20px; margin-top:10px }
+.narrow h3 { font-size:27px }
+.hint { color:var(--sub); margin-top:15px; font-size:13px; display:flex; align-items:center; gap:7px }
+.hint:before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:var(--hot) }
+#cases { margin-top:24px; padding-bottom:10px }
+#scale { width:auto; min-width:118px; height:35px; margin:0; font-size:13px }
+nav { display:flex; gap:22px; border-bottom:1px solid var(--edge); margin-top:8px }
+nav button { font-size:14px; color:var(--sub); padding:12px 0; border-bottom:2px solid transparent; border-radius:0 }
+nav [aria-pressed=true] { border-color:var(--hot); color:var(--ink) }
+.row { display:grid; grid-template-columns: minmax(100px,32%) 1fr 32px; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--edge) }
+.row:last-child { border-bottom:0 }
+.caseLabel { color:var(--sub); font-size:13px; font-weight:530 }
+.casePrice { min-width:0; font-size:16px; font-weight:580; overflow-wrap:anywhere }
+.row button { width:32px; height:32px; background:var(--paper) }
+.row small { display:block; color:var(--sub); font-size:12px }
+aside h2 { display:flex; gap:9px; align-items:center }
+aside h2 svg { stroke:var(--rust) }
+#appearance>.segment { margin:21px 0 }
+#appearance>.segment label { padding:8px }
+.fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.pad { margin-top:18px }
+.range { display:block; margin-top:19px }
+output { color:var(--rust); font-variant-numeric:tabular-nums }
+input[type=range] { width:100%; height:18px; margin:8px 0 0; display:block }
+hr { height:1px; border:none; background:var(--edge); margin:21px 0 }
+input[type=color] { padding:2px; border:1px solid var(--edge); border-radius:7px; width:33px; height:30px; background:var(--card) }
+input[type=color]::-webkit-color-swatch-wrapper { padding:1px }
+input[type=color]::-webkit-color-swatch { border:none; border-radius:4px }
+#palette { gap:8px; margin-top:9px; display:flex; flex-wrap:wrap; align-items:center }
+#palette button { width:29px; height:29px; border-radius:50%; border:1px solid #25201812 }
+#palette [aria-pressed=true] { outline:1.5px solid var(--ink); outline-offset:2px }
+#palette input { margin-left:auto }
+#palette button:hover { transform:scale(1.06) }
+.check { display:flex; align-items:center; gap:6px }
+.check input { margin:0; height:16px; width:16px }
+.switch { display:flex; justify-content:space-between; align-items:center; margin-top:13px; cursor:pointer }
+.switch input { appearance:none; flex:none; margin:0; border-radius:18px; width:36px; height:21px; padding:3px; background:var(--line) }
+.switch input:checked { background:var(--hot) }
+.switch input:before { content:""; display:block; width:15px; height:15px; background:white; border-radius:50%; box-shadow:0 1px 2px #0001 }
+.switch input:checked:before { transform:translateX(15px) }
+summary { cursor:pointer }
+.note { color:var(--sub); font-size:12px; line-height:1.6; margin-top:12px }
+#connected { font-size:14px; line-height:1.6 }
+#connected p { margin-top:16px }
+@media (max-width:950px) {
+ main { grid-template-columns:minmax(0,1fr) 305px; gap:16px }
+ .shell { width:95% }
+ .card { padding:18px }
+ .copy { padding:16px }
+ #palette { gap:6px }
+ nav { gap:14px }
+}
+@media (max-width:780px) {
+ main { display:contents }
+ .shell { width:min(94%,600px); display:flex; flex-direction:column; padding-bottom:20px }
+ header { min-height:68px; margin-bottom:16px }
+ .brand h1 { font-size:16px; padding-left:10px }
+ .brand { gap:8px }
+ .brand>svg { width:36px }
+ #status { display:none }
+ .buttons { gap:6px }
+ .buttons #reset { font-size:0; width:38px; gap:0 }
+ #workspace { display:contents }
+ aside { margin-top:16px }
+ #cases { order:3; margin-top:16px }
+}
+@media (max-width:490px) {
+ h2 { font-size:18px }
+ .entry { grid-template-columns:1fr 112px; gap:8px }
+ .copy { padding:16px }
+ .art { width:34% }
+ #product { min-height:170px }
+ h3 { font-size:26px }
+ .muted,nav button { font-size:12px }
+ #livePrice { margin-top:10px; font-size:19px }
+ .card { padding:15px }
+ #width button { font-size:0; gap:0 }
+ .row { grid-template-columns:1fr 32px; gap:4px }
+ .row button { grid-column:2; grid-row:1/3 }
+ .casePrice { grid-column:1 }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="brand"><svg viewBox="0 0 58 38" aria-label="ME" role="img"><path fill="#f97316" d="M1 33V5h8l9 15 9-15h8v28h-7V16l-8 13h-4L8 16v17zM33 5h23l-2 6H33zm0 22h23l-2 6H33zM25 14h25l-1 4H24zm-1 6h25l-1 4H23z"/></svg><h1>Price playground</h1></div>
+  <div class="buttons">
+    <span id="status">Installed extension</span>
+    <button class="outline" id="theme" aria-label="Change page theme"><svg id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z"/></svg><svg id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+    <button class="outline" id="reset" aria-label="Reset playground"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>Reset</button>
+  </div>
+</header>
+<main>
+<div id="workspace">
+<section class="card" id="preview">
+  <div class="top flex"><h2>Live preview</h2>
+    <div class="segment" id="width">
+      <button aria-pressed="true" aria-label="Wide card"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>Wide</button>
+      <button aria-pressed="false" aria-label="Narrow card"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/></svg>Narrow</button>
+    </div>
+  </div>
+  <div class="entry">
+    <label>Price or sentence<input id="priceInput" type="text" value="€249.00" maxlength="240" autocomplete="off" dir="auto"></label>
+    <label>Price language<select id="lang"></select></label>
+  </div>
+  <div id="product">
+    <div class="art">
+      <svg viewBox="0 0 260 220" role="img" aria-label="Illustration of orange headphones">
+        <defs>
+          <linearGradient id="shell" x1="0" x2="1" y2=".6"><stop stop-color="#fff5c9"/><stop offset=".24" stop-color="#ffab51"/><stop offset=".58" stop-color="#ff7724"/><stop offset="1" stop-color="#bd390d"/></linearGradient>
+          <linearGradient id="foam"><stop stop-color="#38241d"/><stop offset=".43" stop-color="#614133"/><stop offset=".8" stop-color="#281e1a"/></linearGradient>
+          <radialGradient id="shade"><stop stop-color="#813413" stop-opacity=".36"/><stop offset="1" stop-color="#813413" stop-opacity="0"/></radialGradient>
+          <g id="ear">
+            <rect x="-14" y="-56" width="18" height="46" rx="8" fill="#802c13"/>
+            <rect x="-10" y="-53" width="9" height="39" rx="5" fill="#ffb365"/>
+            <rect x="3" y="-34" width="31" height="77" rx="15" fill="url(#foam)"/>
+            <rect x="-13" y="-36" width="31" height="79" rx="15" fill="url(#shell)" stroke="#a53b15" stroke-width=".8"/>
+            <rect x="-19" y="-26" width="15" height="55" rx="7" fill="#df4c13" stroke="#ff9d49" stroke-width="2"/>
+            <path d="M-13 -19v28" fill="none" stroke="#ffd398" stroke-width="1.7" stroke-linecap="round"/>
+          </g>
+        </defs>
+        <ellipse cx="136" cy="199" rx="85" ry="12" fill="url(#shade)"/>
+        <g transform="rotate(-16 130 116)">
+          <path d="M60 129C35 -3 223 -3 200 129" fill="none" stroke="#792f14" stroke-width="23" stroke-linecap="round"/>
+          <path d="M60 124C35 -9 223 -9 200 124" fill="none" stroke="url(#shell)" stroke-width="19" stroke-linecap="round"/>
+          <path d="M53 94Q59 33 120 31" fill="none" stroke="#fff1cd" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M76 69C95 30 157 27 182 69" fill="none" stroke="#3b241b" stroke-width="8" stroke-linecap="round"/>
+          <use href="#ear" transform="translate(66 149) rotate(-17)"/>
+          <use href="#ear" transform="translate(196 149) rotate(17) scale(-1 1)"/>
+        </g>
+      </svg>
+    </div>
+    <div class="copy">
+      <div class="eyebrow">Studio series</div>
+      <h3>Orbit One</h3>
+      <p class="muted">Wireless headphones</p>
+      <div id="livePrice" dir="auto"></div>
+    </div>
+  </div>
+  <div class="hint" id="hint" role="status">Enter a price with a currency.</div>
+</section>
+<section class="card" id="cases">
+  <div class="flex">
+    <h2>Try an example</h2>
+    <select id="scale" aria-label="Amount scale">
+      <option value="mixed">Mixed scales</option>
+      <option value="thousands">Thousands</option>
+      <option value="millions">Millions</option>
+      <option value="billions">Billions</option>
+    </select>
+  </div>
+  <nav aria-label="Example category">
+    <button aria-pressed="true">Languages</button>
+    <button aria-pressed="false">Shop layouts</button>
+    <button aria-pressed="false">Edge cases</button>
+  </nav>
+  <div id="rows"></div>
+</section>
+</div>
+<aside class="card">
+  <div id="connected">
+    <h2>Test your extension</h2>
+    <p id="guide">Enable ME on this page and edit the badge in the extension settings. Save your changes to see them here.</p>
+    <p id="count"></p>
+  </div>
+  <form id="appearance" hidden autocomplete="off">
+    <h2><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Badge settings</h2>
+    <div class="segment">
+      <label><input type="radio" name="mode" value="time" checked>Work time</label>
+      <label><input type="radio" name="mode" value="share">% of balance</label>
+    </div>
+    <span class="label">Background</span>
+    <div id="palette"><input name="color" type="color" value="#ffe19c" aria-label="Custom background"></div>
+    <div class="flex pad">
+      <label for="ink">Text color</label>
+      <div class="flex"><label class="check"><input type="checkbox" checked name="auto">Auto</label><input id="ink" name="ink" type="color" value="#793000"></div>
+    </div>
+    <label class="range"><span class="flex">Background opacity<output></output></span><input type="range" min="0" value="100" name="opacity"></label>
+    <hr>
+    <div class="fields">
+      <label>Font<select name="font"></select></label>
+      <label>Font size<select name="size"></select></label>
+    </div>
+    <label class="range"><span class="flex">Badge padding<output></output></span><input type="range" min="0" value="100" name="padding"></label>
+    <label class="switch">Show ME icon<input name="icon" type="checkbox" role="switch" checked></label>
+    <label class="switch">Replace original price<input name="replacePrice" type="checkbox" role="switch"></label>
+    <hr>
+    <label>Badge language<select name="language"></select></label>
+    <details class="pad">
+      <summary>Sample budget &amp; exchange rates</summary>
+      <label class="range"><span class="flex">Monthly balance (EUR)<output></output></span><input type="range" min="500" max="6000" step="50" value="2000" name="balance"></label>
+      <label class="range"><span class="flex">Daily round trip<output></output></span><input type="range" min="0" max="180" step="5" value="30" name="commute"></label>
+      <p class="note">160 hours across 20 workdays. For testing, one euro equals 1.10 USD, 25 CZK, 0.85 GBP or 8 CNY. Other currencies require the installed extension.</p>
+    </details>
+    <p class="note">This demo uses sample data. Your changes stay on this page and reset when you close it.</p>
+  </form>
+</aside>
+</main>
+</div>
+<script>
+const byId = id => document.getElementById(id);
+const form = byId('appearance');
+const controls = form.elements;
+const price = byId('priceInput');
+const preview = byId('livePrice');
+const language = byId('lang');
+const file = location.protocol === 'file:';
+if (file) {
+  byId('status').textContent = 'Offline demo';
+  byId('guide').textContent = 'Open ME-playground.html in this folder for the offline demo, or run npm run playground:serve from the me folder to test your installed extension.';
+}
+const languages = { en:'English', cs:'Czech', de:'German', fr:'French', es:'Spanish', zh:'Chinese', ar:'Arabic' };
+const scales = {
+  thousands:['€2 thousand','2 tisíce €','2 Tsd. €','2 mille euros','2 mil €','2千欧元','٢ ألف يورو'],
+  millions:['€2 million','2 miliony €','2 Mio. €','2 millions d’euros','2 millones de euros','200万欧元','٢ مليون يورو'],
+  billions:['€2 billion','2 miliardy €','2 Mrd. €','2 milliards d’euros','2 mil millones de euros','20亿欧元','٢ مليار يورو'],
+};
+for (const [code, name] of Object.entries(languages)) {
+  language.add(new Option(name, code));
+}
+const examples = [
+  [
+    ['English','US$64.6 billion','en'], ['Czech','2,5 tis. Kč','cs'], ['German','1,5 Mio. €','de'],
+    ['French','2 millions d’euros','fr'], ['Spanish','1,5 mil millones de euros','es'],
+    ['Chinese','售价2千元起','zh'], ['Arabic','٢٫٥ ألف يورو','ar']
+  ],
+  [
+    ['Allegro · split currency','447 Kč','cs','<div><img alt="Verified" width="16" height="16" style="vertical-align:middle;margin-right:5px" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%228%22 fill=%22%23398053%22/%3E%3Cpath d=%22M4 8l3 3 5-6%22 stroke=%22white%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E"><span>cena<!-- --> </span><span>447</span>&nbsp;<span></span><span>Kč</span></div>'],
+    ['Datart · coupon','799 Kč','cs','<div aria-hidden="true" class="discount"><div><span class="discount-price">799&nbsp;Kč</span><small>Koupit s kódem</small></div></div>'],
+    ['Amazon · split cents','€1,189.90','en','<span class="a-price"><span class="a-offscreen" hidden>€1,189.90</span><span aria-hidden="true">€1,189<sup>90</sup></span></span>'],
+    ['eBay · price range','EUR 949,99 bis EUR 1.389,99','de'],
+    ['Idealo · offer','199,00 € inkl. Versand','de'],
+    ['OTTO · sale','19,99 €','de','<div class="retail-price" aria-hidden="true">19,99 €</div>'],
+    ['Sreality · property','5 490 000 Kč','cs']
+  ],
+  [
+    ['Compact amount','€2K','en'], ['Subscription','€14.99/mo','en'], ['Large purchase','£32,500','en'],
+    ['English scale','1 billion €','en'], ['German scale','1 Billion €','de'],
+    ['No currency','2K reviews','en'], ['Product code','SKU-12345','en'], ['Ambiguous prices','€10 €20','en']
+  ]
+];
+function renderPrice() {
+  const item = document.createElement('span');
+  item.lang = language.value;
+  item.textContent = price.value;
+  preview.replaceChildren(item);
+}
+price.oninput = language.onchange = renderPrice;
+function selectButton(button) {
+  for (const sibling of button.parentElement.querySelectorAll('button')) sibling.setAttribute('aria-pressed', sibling === button);
+}
+const tabs = [...document.querySelectorAll('nav button')];
+function showCases(index) {
+  selectButton(tabs[index]);
+  byId('scale').hidden = index !== 0;
+  const amounts = scales[byId('scale').value];
+  const cases = index === 0 && amounts
+    ? Object.entries(languages).map(([code, name], i) => [name, amounts[i], code])
+    : examples[index];
+  const rows = byId('rows');
+  rows.replaceChildren();
+  for (const [title, value, lang, markup] of cases) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<div class="caseLabel"></div><div class="casePrice" dir="auto"></div><button><svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></button>';
+    row.firstChild.textContent = title;
+    const sample = row.children[1];
+    sample.lang = lang;
+    // Only the fixed shop fixtures use markup. Editable input is always text.
+    if (markup) sample.innerHTML = markup;
+    else sample.textContent = value;
+    const button = row.lastChild;
+    button.title = 'Load ' + title + ' in the preview';
+    button.setAttribute('aria-label', button.title);
+    button.onclick = () => {
+      price.value = value;
+      language.value = lang;
+      renderPrice();
+      price.focus({preventScroll:true});
+      price.select();
+      byId('preview').scrollIntoView({block:'nearest'});
+    };
+    rows.append(row);
+  }
+}
+tabs.forEach((tab, i) => tab.onclick = () => showCases(i));
+byId('scale').onchange = () => showCases(0);
+const widths = document.querySelectorAll('#width button');
+widths.forEach((button, i) => button.onclick = () => {
+  selectButton(button);
+  byId('product').classList.toggle('narrow', i === 1);
+  window.dispatchEvent(new Event('resize'));
+});
+for (const [name,color] of Object.entries({Amber:'#ffe19c',Mint:'#b8f1d8',Sky:'#bfe4ff',Lavender:'#e2d4ff',Rose:'#ffcbd8',Charcoal:'#26313d'})) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.style.background = color;
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.value = color;
+  button.onclick = () => {
+    controls.color.value = color;
+    controls.color.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  byId('palette').insertBefore(button, controls.color);
+}
+function updateLabels(event) {
+  if (event?.target === controls.ink) controls.auto.checked = false;
+  for (const button of byId('palette').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.value === controls.color.value);
+  }
+  for (const slider of form.querySelectorAll('input[type=range]')) {
+    const label = slider.name === 'balance' ? slider.value : slider.value + (slider.name === 'commute' ? ' min' : '%');
+    slider.closest('label').querySelector('output').value = label;
+    slider.setAttribute('aria-valuetext',label);
+  }
+}
+form.oninput = updateLabels;
+form.onsubmit = event => event.preventDefault();
+byId('theme').onclick = () => document.documentElement.classList.toggle('dark');
+byId('reset').onclick = () => {
+  form.reset();
+  price.value = price.defaultValue;
+  language.value = 'en';
+  byId('scale').value = 'mixed';
+  document.documentElement.classList.remove('dark');
+  widths[0].click();
+  renderPrice();
+  showCases(0);
+  form.dispatchEvent(new Event('input'));
+};
+function updateHint() {
+  const found = preview.querySelector('[data-me-time]');
+  const hint = found ? 'Click the badge to see the breakdown.' : 'No badge here. Try a supported price with a currency.';
+  if (byId('hint').textContent !== hint) byId('hint').textContent = hint;
+  if (!file) {
+    const count = document.querySelectorAll('[data-me-time]').length;
+    const label = count + (count === 1 ? ' badge' : ' badges') + ' on this page';
+    if (byId('count').textContent !== label) byId('count').textContent = label;
+  }
+}
+new MutationObserver(updateHint).observe(byId('workspace'), {subtree:true,childList:true});
+renderPrice();
+showCases(0);
+updateLabels();
+</script>
+<!-- demo -->
+</body>
+</html>

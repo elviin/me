@@ -1,3 +1,5 @@
+import { compact } from './placement.js';
+import { styleBadge } from './appearance.js';
 import { badgeText, effort, money, monthlyPercent, monthlyShare } from './model.js';
 import { direction, locale, rateLabel, t, unit } from './i18n.js';
 import wordmark from './wordmark.svg';
@@ -12,22 +14,22 @@ sheet.replaceSync(`
   button { cursor:pointer; }
   button:focus-visible { outline:2px solid #14846c; outline-offset:2px; }
   .chip { display:inline-flex; align-items:center; gap:4px; vertical-align:middle; white-space:nowrap;
-    background:#def6eb; padding:3px 8px; border-radius:9px; }
-  button.chip:hover,button.chip:focus-visible { background:#c7efdf; }
+    --me-mint:#def6eb; background:var(--me-mint); padding:var(--me-pad-y) var(--me-pad-x); border-radius:9px; }
+  button.chip:hover,button.chip:focus-visible { --me-mint:#c7efdf; }
   .chip::before { content:''; width:14px; height:14px; flex:none;
     background:currentColor; mask:url(${JSON.stringify(wordmark)}) center / contain no-repeat; }
   .chip[data-hide-icon]::before { content:none; }
   :host([data-me-compact]) { display:block; margin:3px 0; text-align:center; }
-  :host([data-me-compact]) .chip { font-size:11px; padding:2px 4px; white-space:normal; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
-  :host([data-me-compact]:not([data-me-compact="row"])) .chip::before { display:none; }
+  :host([data-me-compact]) .chip { font-size:11px; padding:min(2px, var(--me-pad-y)) min(4px, var(--me-pad-x)); white-space:normal; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
+  :host([data-me-compact]:not([data-me-compact="${compact.row}"])) .chip::before { display:none; }
   /* Paint after absolutely positioned, transparent copies of the price. */
-  :host([data-me-compact="row"]) { position:relative; width:fit-content; max-width:100%; text-align:start; }
-  :host([data-me-compact="bar"]) { text-align:start; margin:0; line-height:17px }
-  :host([data-me-compact="saving"]) { display:inline; margin-inline:3px }
-  :host([data-me-compact="reference"]) { display:inline-flex; margin:0 4px; align-self:center }
-  :host([data-me-compact="reference"]) .chip { font-size:10px; line-height:14px; padding:0 4px; min-height:0; white-space:nowrap }
-  :host([data-me-compact="bar"]) .chip, :host([data-me-compact="saving"]) .chip {
-    line-height:14px; padding:1px 5px; min-height:0; white-space:nowrap;
+  :host([data-me-compact="${compact.row}"]) { position:relative; width:fit-content; max-width:100%; text-align:start; }
+  :host([data-me-compact="${compact.bar}"]) { text-align:start; margin:0; line-height:17px }
+  :host([data-me-compact="${compact.saving}"]) { display:inline; margin-inline:3px }
+  :host([data-me-compact="${compact.reference}"]) { display:inline-flex; margin:0 4px; align-self:center }
+  :host([data-me-compact="${compact.reference}"]) .chip { font-size:10px; line-height:14px; padding-block:0; min-height:0; white-space:nowrap }
+  :host([data-me-compact="${compact.bar}"]) .chip, :host([data-me-compact="${compact.saving}"]) .chip {
+    line-height:14px; padding:min(1px, var(--me-pad-y)) min(5px, var(--me-pad-x)); min-height:0; white-space:nowrap;
   }
   [popover] { background:#ffecdc; color:#271c16; border-radius:18px; padding:18px 20px;
     box-shadow:0 12px 40px #29191238; width:min(272px, 85vw); box-sizing:border-box;
@@ -49,8 +51,8 @@ sheet.replaceSync(`
     small { color:#f1b689; }
     .balance-bar { background:#695040; }
     .balance-bar > span { background:#f1ad79; }
-    .chip { background:#173f39;color:#b8f5de; }
-    button.chip:hover,button.chip:focus-visible { background:#21574e; } }
+    .chip { --me-mint:#173f39;color:#b8f5de; }
+    button.chip:hover,button.chip:focus-visible { --me-mint:#21574e; } }
   @media(pointer:coarse) { button.chip { min-height:32px; } }
 `);
 
@@ -78,8 +80,9 @@ function details(price, value, plan) {
   close.type = 'button';
   close.setAttribute('aria-label', t('close'));
   close.onclick = () => panel.hidePopover();
-  const original = range(price, p => money(p.amount, p.currency, value.date ? 'code' : 'symbol'));
-  const title = value.date ? original + ' ≈ ' + range(value, v => money(v.amount, plan.currency)) : original;
+  const foreign = price.currency !== plan.currency;
+  const original = range(price, p => money(p.amount, p.currency, foreign ? 'code' : 'symbol'));
+  const title = foreign ? original + ' ≈ ' + range(value, v => money(v.amount, plan.currency)) : original;
   const total = range(value, v => effort(v.minutes, plan));
   panel.append(close, element('small', title), element('strong', total + (price.monthly ? t('monthSuffix') : '')));
   if ((value.upper ?? value).minutes >= plan.total / plan.workdays) {
@@ -108,36 +111,6 @@ function details(price, value, plan) {
   row(t('ofBalance'), range(value, v => monthlyShare(v.minutes, plan)));
   if (value.date) panel.append(element('small', rateLabel(value.date)));
   return panel;
-}
-
-const fonts = {
-  system: 'system-ui, sans-serif',
-  arial: 'Arial, sans-serif',
-  verdana: 'Verdana, sans-serif',
-  georgia: 'Georgia, serif',
-  mono: 'ui-monospace, Menlo, Consolas, monospace',
-};
-
-function foreground(hex) {
-  const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
-    const channel = parseInt(pair, 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
-}
-
-export function styleBadge(chip, appearance) {
-  const { color, font, size } = appearance ?? {};
-  chip.toggleAttribute('data-hide-icon', appearance?.showIcon === false);
-  if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
-    chip.style.backgroundColor = color;
-    chip.style.color = foreground(color);
-  } else {
-    chip.style.backgroundColor = '';
-    chip.style.color = '';
-  }
-  chip.style.fontFamily = Object.hasOwn(fonts, font) ? fonts[font] : '';
-  chip.style.fontSize = ['10', '12', '14', '16', '18'].includes(size) ? size + 'px' : '';
 }
 
 export function badge(price, value, plan, interactive, appearance, context) {

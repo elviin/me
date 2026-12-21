@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
-async function openShop(t, body) {
+async function openShop(t, body, currency = 'EUR') {
   const path = resolve('distribution');
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium', args: ['--disable-extensions-except=' + path, '--load-extension=' + path],
   });
   t.after(() => context.close());
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-  await worker.evaluate(() => chrome.storage.local.set({
-    profile: { currency:'EUR', dollar:'USD', income:3000, costs:2000, hours:160, trips:0, minutes:0, workdays:20 },
+  await worker.evaluate(currency => chrome.storage.local.set({
+    profile: { currency, dollar:'USD', income:3000, costs:2000, hours:160, trips:0, minutes:0, workdays:20 },
     fx: { rows:[], retryAfter:Date.now() + 3600000 },
-  }));
+  }), currency);
   const page = await context.newPage();
   page.setDefaultTimeout(4000);
   const url = 'https://shop.example/components';
@@ -169,6 +169,81 @@ test('rolling price columns follow the selected digits and ignore non-price coun
   await worker.evaluate(() => chrome.storage.local.set({ enabled:false }));
   await badge.waitFor({state:'detached'});
   assert.equal(await page.locator('#amount').isVisible(), true);
+});
+
+test('scale words count toward the time estimate and stay with the replaced price', async t => {
+  const { page, worker } = await openShop(t, `<!doctype html>
+    <ol><li><a href="#store">amazon.de</a> — US$64.6 billion; general marketplace across all categories</li></ol>
+    <div><span>$2</span><span>K</span></div>`, 'USD');
+  const badge = page.locator('li [data-me-time]');
+  await badge.waitFor();
+  assert.equal(await page.locator('[data-me-time]').count(), 2);
+  const session = await page.context().newCDPSession(page);
+  const names = async () => (await session.send('Accessibility.getFullAXTree')).nodes.map(n => n.name?.value || '');
+  await badge.click();
+  const details = await names();
+  assert.ok(details.includes('$64,600,000,000.00'));
+  assert.ok(details.includes('5383333 years 4 months in work and travel. Show breakdown'));
+  assert.ok(details.includes('2 months in work and travel. Show breakdown'));
+  await page.keyboard.press('Escape');
+  await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true } }));
+  await page.locator('li [data-me-replace]').waitFor();
+  const replaced = (await names()).join(' ');
+  assert.match(replaced, /; general marketplace across all categories/);
+  assert.doesNotMatch(replaced, /billion/);
+  await session.detach();
+});
+
+test('prices follow the surrounding language independently of the ME language', async t => {
+  const { page, worker } = await openShop(t, `<!doctype html><html lang="en">
+    <p>€1 billion</p>
+    <div lang="de-DE"><p><span>1</span><span>Billion</span><span>€</span></p></div>
+    <p lang="cs">2 tis. €</p><p lang="fr">2 mille euros</p>
+    <p lang="es">2 mil euros</p><p lang="zh">售价2千欧元起</p><p lang="ar">٢ ألف يورو</p>`);
+  const session = await page.context().newCDPSession(page);
+  const badges = page.locator('p [data-me-time]');
+  for (const lang of ['en', 'de']) {
+    if (lang === 'de') {
+      const old = await badges.first().elementHandle();
+      await worker.evaluate(() => chrome.storage.local.set({ language:'de' }));
+      await old.waitForElementState('hidden');
+    }
+    await badges.nth(6).waitFor();
+    assert.equal(await badges.count(), 7);
+    const format = new Intl.NumberFormat(lang, { style:'currency', currency:'EUR' });
+    for (const [i, amount] of [1e9, 1e12, 2000, 2000, 2000, 2000, 2000].entries()) {
+      await badges.nth(i).click();
+      const { nodes } = await session.send('Accessibility.getFullAXTree');
+      assert.ok(nodes.some(n => n.name?.value === format.format(amount)), lang + ' price ' + i);
+      await page.keyboard.press('Escape');
+    }
+  }
+  await session.detach();
+});
+
+test('compact charts inside shadow roots keep their dimensions and restore padding', async t => {
+  const { page, worker } = await openShop(t, `<!doctype html>
+    <price-chart><template shadowrootmode="open">
+      <style>.box24Bar {box-sizing:border-box; width:90px; height:45px; padding:12px 0; overflow:hidden; line-height:20px}</style>
+      <div class="box24Bar"><span class="box24Label">390 €</span></div>
+    </template></price-chart>`);
+  const bar = page.locator('.box24Bar');
+  const badge = bar.locator('[data-me-compact="bar"]');
+  for (const replace of [false, true]) {
+    if (replace) await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true } }));
+    await bar.locator(replace ? '[data-me-replace]' : '[data-me-time]').waitFor();
+    await page.setViewportSize({ width:replace ? 390 : 760, height:600 });
+    const bounds = await bar.boundingBox();
+    const label = await badge.boundingBox();
+    assert.equal(bounds.width, 90);
+    assert.equal(bounds.height, 45);
+    assert.ok(label.y + label.height <= bounds.y + bounds.height);
+    assert.equal(await bar.evaluate(el => getComputedStyle(el).paddingTop), '0px');
+  }
+  await worker.evaluate(() => chrome.storage.local.set({ enabled:false }));
+  await badge.waitFor({state:'detached'});
+  assert.equal(await bar.evaluate(el => getComputedStyle(el).paddingTop), '12px');
+  assert.equal(await bar.innerText(), '390 €');
 });
 
 test('one range badge covers both endpoints in time and balance modes', async t => {

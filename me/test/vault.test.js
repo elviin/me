@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { appleKeychain, profileStore } from '../source/vault.js';
 
 const profile = { income: 3000, costs: 2000, currency: 'EUR', dollar: 'USD', hours: 160, trips: 5, minutes: 45 };
+
+test('native calls use the stored language without initializing a UI', async () => {
+  const { storage, local } = fixture();
+  const calls = [];
+  const driver = appleKeychain(async ({ action, language }) => {
+    calls.push([action, language]);
+    return { ok:true, hourly:10, income:3000, costs:2000 };
+  }, true);
+  local.profile = { ...profile, vault:{ driver:'private', id:'sample' } };
+  local.language = 'de';
+  const store = profileStore(storage, { private:driver });
+  await store.load('shop.example.com');
+  local.language = 'cs';
+  await store.unlock();
+  assert.deepEqual(calls, [['privateRate', 'de'], ['privateRead', 'cs']]);
+});
+
 function fixture() {
   const local = { profile, settings: [profile], paused: ['shop.example'] };
   const storage = {

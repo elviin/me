@@ -23,6 +23,61 @@ test('preserves decimals and grouping across common shopping formats', () => {
   ]) assert.deepEqual(priceIn(text), { currency, amount, monthly: false }, text);
 });
 
+test('scale words and compact prices expand before conversion in either currency position', () => {
+  const context = {};
+  const sentence = 'amazon.de — US$64.6 billion; general marketplace across all categories';
+  assert.deepEqual(priceIn(sentence, 'AUD', undefined, { context }),
+    { currency:'USD', amount:64_600_000_000, monthly:false });
+  assert.deepEqual(context, { before:'amazon.de — ', after:'; general marketplace across all categories' });
+  for (const [label, amount] of [
+    ['€2 thousand', 2000], ['2.5 thousand USD', 2500], ['€2K', 2000], ['1,01k €', 1010],
+    ['£1.5 million', 1_500_000], ['2M USD', 2_000_000], ['US$1.7B', 1_700_000_000],
+    ['2.4 bn EUR', 2_400_000_000], ['2,5\u00a0tis. Kč', 2500], ['4 mil. Kč', 4_000_000],
+    ['€1,5 Mio.', 1_500_000], ['1 milliard €', 1_000_000_000],
+  ]) assert.equal(priceIn(label)?.amount, amount, label);
+  assert.equal(priceIn('€1K to €2K').upper.amount, 2000);
+  assert.equal(priceIn('€3K/mo').monthly, true);
+});
+
+test('localized thousands, millions and billions use the price language', () => {
+  for (const [language, currency, examples] of [
+    ['en-US', 'USD', ['2 thousand dollars', '2 million USD', 'US$2 billion']],
+    ['cs-CZ', 'CZK', ['2 tisíce Kč', '2 mil. Kč', '2 miliardy korun']],
+    ['de-DE', 'EUR', ['2 Tsd. €', '2 Millionen Euro', '2 Mrd. €']],
+    ['fr-FR', 'EUR', ['2 mille euros', '2 millions d’euros', '2 milliards €']],
+    ['es-ES', 'EUR', ['2 mil €', '2 millones de euros', '2 mil millones de euros']],
+    ['zh-CN', 'CNY', ['售价2千元起', '￥200万', '人民币20亿']],
+    ['ar', 'USD', ['٢ ألف دولار', '٢ مليون دولار أمريكي', '٢ مليار USD']],
+  ]) {
+    for (const [i, text] of examples.entries()) {
+      assert.deepEqual(priceIn(text, 'USD', undefined, { language }),
+        { currency, amount: 2 * 1000 ** (i + 1), monthly:false }, text);
+    }
+  }
+  const amount = (text, language) => priceIn(text, 'USD', undefined, { language })?.amount;
+  assert.equal(amount('1 Billion €', 'de'), 1e12);
+  assert.equal(amount('1 billion €', 'fr'), 1e12);
+  assert.equal(amount('1 billón de euros', 'es'), 1e12);
+  assert.equal(amount('1,5 mil €', 'es'), 1500);
+  assert.equal(amount('1,5 mil €', 'cs'), 1_500_000);
+  assert.equal(amount('64,6 milliards de dollars', 'fr'), 64_600_000_000);
+  assert.equal(amount('64,6 Milliarden US-Dollar', 'de'), 64_600_000_000);
+  assert.equal(amount('64,6 mil millones de dólares', 'es'), 64_600_000_000);
+  assert.equal(amount('€1 Billion bis €2 Billionen', 'de'), 1e12);
+  assert.equal(amount('1.5万元', 'zh'), 15_000);
+  assert.equal(amount('٣٫٥ آلاف يورو', 'ar'), 3500);
+  assert.equal(amount('¥2K', 'en'), undefined);
+});
+
+test('scale markers require a currency and never consume part of a word or currency', () => {
+  for (const text of ['15 thousand', '1.2M views', '€2kg', '€5m²', '€12KB', '€99999999 billion']) {
+    assert.equal(priceIn(text), null, text);
+  }
+  for (const text of ['10Kč', '10 KRW', '10 BRL', '€10 monthly', '€10 keyboard', '€10 bundle']) {
+    assert.equal(priceIn(text)?.amount, 10, text);
+  }
+});
+
 test('a fractional amount cannot become a grouped whole price', () => {
   assert.equal(priceIn('$0.500', 'USD'), null);
   assert.equal(priceIn('0,125 €'), null);

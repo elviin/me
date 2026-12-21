@@ -1,15 +1,19 @@
 import { profiles } from './vault.js';
 import { siteKeys } from './sites.js';
-import { latestRates } from './rates.js';
+import { latestRates, rateUpdate } from './rates.js';
 
 let pending;
+function rates() {
+  pending ??= latestRates(chrome.storage.local, fetch).finally(() => { pending = null; });
+  return pending;
+}
+
 async function configuration(host) {
   const prefs = await profiles().load(host);
   if (!prefs) return null;
   const { plan, appearance, language } = prefs;
   if (!plan) return null;
-  pending ??= latestRates(chrome.storage.local, fetch).finally(() => { pending = null; });
-  return { plan, snapshot: await pending, appearance, language };
+  return { plan, snapshot: await rates(), appearance, language };
 }
 
 let toolbarTheme;
@@ -24,19 +28,25 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(true);
     return false;
   }
+  if (message === 'rates') {
+    rates().then(reply, () => reply(null));
+    return true;
+  }
   if (message !== 'configuration') return false;
   const host = sender.url?.startsWith('http') ? new URL(sender.url).hostname : '';
   configuration(host).then(reply, () => reply(null));
   return true;
 });
 
-// Keep stored amounts out of content scripts. Send only an invalidation
-// signal so open tabs can request a fresh, derived estimate.
+// Only preference changes require a fresh profile. A public rate update
+// can reuse the derived plan in each tab, without contacting the vault.
 chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  const watched = ['enabled', 'profile', 'fx', 'appearance', 'language', ...siteKeys];
-  if (area !== 'local' || !watched.some(key => key in changes)) return;
+  if (area !== 'local') return;
+  const watched = ['enabled', 'profile', 'appearance', 'language', ...siteKeys];
+  const message = watched.some(key => key in changes) ? 'refresh' : changes.fx && rateUpdate(changes.fx);
+  if (!message) return;
   for (const tab of await chrome.tabs.query({})) {
-    if (tab.id) chrome.tabs.sendMessage(tab.id, 'refresh').catch(() => {});
+    if (tab.id) chrome.tabs.sendMessage(tab.id, message).catch(() => {});
   }
 });

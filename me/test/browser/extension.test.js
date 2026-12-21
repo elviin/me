@@ -193,6 +193,79 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
     await settings.locator('#status').waitFor();
     await previous.waitForElementState('hidden');
   }
+  await t.test('padding resizes the preview while dragging and applies to open shops on save', async () => {
+    const slider = settings.getByRole('slider', { name: 'Badge padding' });
+    const demo = settings.locator('#demo');
+    const before = await demo.boundingBox();
+    assert.equal(await slider.inputValue(), '100');
+    await slider.scrollIntoViewIfNeeded();
+    const track = await slider.boundingBox();
+    const y = track.y + track.height / 2;
+    await settings.mouse.move(track.x + track.width / 2, y);
+    await settings.mouse.down();
+    await settings.mouse.move(track.x + track.width, y, { steps: 5 });
+    const after = await demo.boundingBox();
+    assert.equal(after.width - before.width, 16);
+    assert.equal(after.height - before.height, 6);
+    assert.equal(await settings.locator('#paddingValue').innerText(), '200%');
+    await settings.mouse.up();
+    assert.equal((await monthly.boundingBox()).width, resized.width);
+    await saveMode(workTime);
+    assert.equal((await monthly.boundingBox()).width, resized.width + 16);
+    await slider.fill('0');
+    await saveMode(share);
+    await settings.reload();
+    await slider.waitFor();
+    assert.equal(await slider.inputValue(), '0');
+    assert.equal(await demo.evaluate(el => getComputedStyle(el).padding), '0px');
+    await slider.fill('100');
+    await saveMode(workTime);
+  });
+  await t.test('background opacity and text color persist independently in both badge modes', async t => {
+    const opacity = settings.getByRole('slider', { name: 'Background opacity' });
+    const text = settings.getByRole('combobox', { name: 'Text color' });
+    const swatch = settings.getByLabel('Custom text color');
+    const session = await context.newCDPSession(store);
+    t.after(() => session.detach());
+    async function checkColors(alpha) {
+      const preview = await settings.locator('#demo').evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.color, style.opacity];
+      });
+      assert.ok(preview[0].endsWith(' / ' + alpha + ')'), preview[0]);
+      assert.deepEqual(preview.slice(1), ['rgb(83, 39, 13)', '1']);
+      await count(3);
+      const { documents, strings } = await session.send('DOMSnapshot.captureSnapshot', {
+        computedStyles: ['background-color', 'color', 'opacity'],
+      });
+      const { layout, nodes } = documents[0];
+      const chip = nodes.attributes.findIndex(attrs => attrs.some(index => strings[index] === 'chip'));
+      assert.deepEqual(layout.styles[layout.nodeIndex.indexOf(chip)].map(i => strings[i]), preview);
+    }
+    assert.equal(await opacity.inputValue(), '100');
+    assert.equal(await text.inputValue(), 'auto');
+    assert.equal(await swatch.isHidden(), true);
+    await text.selectOption('custom');
+    await swatch.fill('#53270d');
+    await opacity.fill('40');
+    assert.equal(await settings.locator('#opacityValue').innerText(), '40%');
+    await settings.locator('.appearance').screenshot({ path: 'test-results/badge-custom.png' });
+    await saveMode(workTime);
+    await checkColors(0.4);
+    await background.selectOption('auto');
+    await opacity.fill('0');
+    await saveMode(share);
+    await settings.reload();
+    await opacity.waitFor();
+    assert.equal(await opacity.inputValue(), '0');
+    assert.equal(await swatch.inputValue(), '#53270d');
+    await checkColors(0);
+    await text.selectOption('auto');
+    await opacity.fill('100');
+    await background.selectOption('#e2d4ff');
+    await saveMode(workTime);
+    assert.equal(await settings.locator('#demo').evaluate(el => getComputedStyle(el).color), 'rgb(0, 0, 0)');
+  });
   await t.test('percentage mode persists, updates open shops and still opens the time breakdown', async t => {
     await saveMode(share);
     await count(3);
@@ -326,6 +399,13 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
     await settings.getByRole('button', { name: 'Remove shop.example' }).click();
     await count(4);
   });
+  const rateBadge = await monthly.elementHandle();
+  await worker.evaluate(async () => {
+    const { fx } = await chrome.storage.local.get('fx');
+    await chrome.storage.local.set({ fx: { ...fx, retryAfter: Date.now() + 7200000 } });
+  });
+  await store.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.ok(await rateBadge.evaluate(el => el.isConnected));
   await worker.evaluate(() => chrome.storage.local.set({ fx: { rows: [], retryAfter: Date.now() + 3600000 } }));
   await count(3);
   assert.equal(await monthly.count(), 0);
