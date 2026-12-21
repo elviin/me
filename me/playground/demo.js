@@ -7,6 +7,7 @@ import { budget } from '../source/model.js';
 const controls = document.querySelector('#appearance');
 controls.hidden = false;
 document.querySelector('#connected').hidden = true;
+document.querySelector('#status').textContent = location.protocol === 'file:' ? 'Offline demo' : 'Sample data';
 const fields = controls.elements;
 setupBadgeControls(fields.font, fields.size, fields.opacity, fields.padding);
 for (const [code, name] of Object.entries(languages)) fields.language.add(new Option(name, code));

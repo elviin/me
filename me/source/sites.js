@@ -3,6 +3,7 @@ export const siteKeys = ['siteMode', 'allowed', 'paused'];
 // Keep ME's own examples intact, even when the user explicitly allows GitHub.
 export function isProjectPage({ hostname, pathname }) {
   const host = hostname.replace(/\.$/, '');
+  if (host === 'elviin.github.io') return /^\/me(?:\/|$)/.test(pathname);
   if (host === 'api.github.com') {
     if (!pathname.startsWith('/repos/')) return false;
     pathname = pathname.slice('/repos'.length);

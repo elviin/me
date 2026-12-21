@@ -18,10 +18,24 @@ test('standalone playground runs offline with editable prices and live style cha
   page.on('request', request => {
     if (request.url().startsWith('http')) errors.push(request.url());
   });
-  await page.goto(pathToFileURL(resolve('playground/ME-playground.html')).href);
+  await page.goto(pathToFileURL(resolve('../docs/ME-playground.html')).href);
   const badge = page.locator('#livePrice [data-me-time]');
   await badge.waitFor();
   assert.equal(await page.locator('[data-me-time]').count(), 8);
+  assert.equal(await page.locator('#status').textContent(), 'Offline demo');
+  // Sample the M, the transparent diagonal and the E in the embedded artwork.
+  const alpha = await page.locator('.brand svg').evaluate(async svg => {
+    const image = new Image();
+    image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 580;
+    canvas.height = 380;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return [24, 26, 28].map(x => ctx.getImageData(x * 10, 210, 1, 1).data[3]);
+  });
+  assert.deepEqual(alpha, [255, 0, 255]);
   const original = await badge.boundingBox();
   await page.screenshot({path:'test-results/playground-wide.png', fullPage:true});
   for (const scale of ['thousands','millions','billions','mixed']) {
@@ -64,7 +78,7 @@ test('standalone playground runs offline with editable prices and live style cha
   assert.deepEqual(errors, []);
 });
 
-test('the hosted playground uses only the installed extension', async t => {
+test('localhost uses the installed extension while Pages isolates the sample budget', async t => {
   const path = resolve('distribution');
   const context = await chromium.launchPersistentContext('', {
     channel:'chromium', args:['--disable-extensions-except=' + path, '--load-extension=' + path],
@@ -85,5 +99,19 @@ test('the hosted playground uses only the installed extension', async t => {
   assert.ok(await page.locator('#appearance').isHidden());
   await worker.evaluate(() => chrome.storage.local.set({enabled:false}));
   await badge.waitFor({state:'detached'});
+  assert.equal(await page.locator('[data-me-time]').count(), 0);
+
+  await worker.evaluate(() => chrome.storage.local.set({enabled:true, appearance:{replace:true}}));
+  const pages = 'https://elviin.github.io/me/';
+  await page.route(pages, route => route.fulfill({path:'../docs/index.html'}));
+  await page.route(pages + 'ME-playground.html', route => route.fulfill({path:'../docs/ME-playground.html'}));
+  await page.goto(pages);
+  const demo = page.frameLocator('iframe');
+  await demo.locator('#livePrice [data-me-time]').waitFor();
+  assert.equal(await demo.locator('#status').textContent(), 'Sample data');
+  assert.equal(await demo.locator('[data-me-time]').count(), 8);
+  assert.equal(await demo.locator('[data-me-replace]').count(), 0);
+  await demo.locator('[name=replacePrice]').check();
+  await demo.locator('#livePrice [data-me-replace]').waitFor();
   assert.equal(await page.locator('[data-me-time]').count(), 0);
 });
