@@ -8,8 +8,18 @@ function rates() {
   return pending;
 }
 
-async function configuration(host) {
-  const prefs = await profiles().load(host);
+async function configuration(sender, parentOrigin) {
+  if (!sender.url || !/^https?:\/\//.test(sender.url)) return null;
+  const url = new URL(sender.url);
+  let host = url.hostname;
+  let embeddedHost;
+  if (sender.frameId || parentOrigin !== null) {
+    if (url.origin !== 'https://embed.profin.at' || !url.pathname.startsWith('/kreditvergleich/') ||
+        !['https://www.infina.at', 'https://infina.at'].includes(parentOrigin)) return null;
+    embeddedHost = host;
+    host = new URL(parentOrigin).hostname;
+  }
+  const prefs = await profiles().load(host, embeddedHost);
   if (!prefs) return null;
   const { plan, appearance, language } = prefs;
   if (!plan) return null;
@@ -32,9 +42,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     rates().then(reply, () => reply(null));
     return true;
   }
-  if (message !== 'configuration') return false;
-  const host = sender.url?.startsWith('http') ? new URL(sender.url).hostname : '';
-  configuration(host).then(reply, () => reply(null));
+  if (message?.type !== 'configuration') return false;
+  configuration(sender, message.parentOrigin).then(reply, () => reply(null));
   return true;
 });
 

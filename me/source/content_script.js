@@ -3,6 +3,7 @@ import { isProjectPage } from './sites.js';
 import { sameRates } from './rates.js';
 import './toolbar.js';
 
+const embedded = window !== window.top;
 let generation = 0;
 let projectPage;
 let settings;
@@ -13,14 +14,19 @@ async function refresh() {
   clearBadges();
   projectPage = isProjectPage(location);
   if (projectPage) return;
-  const result = await chrome.runtime.sendMessage('configuration').catch(() => null);
+  // Only a direct child can inherit the top site's rules. Use the browser's
+  // origin list so a missing referrer or a nested embed cannot supply a host.
+  if (embedded && location.ancestorOrigins?.length !== 1) return;
+  const result = await chrome.runtime.sendMessage({
+    type: 'configuration', parentOrigin: embedded ? location.ancestorOrigins[0] : null,
+  }).catch(() => null);
   if (current !== generation) return;
   settings = result;
   showBadges(settings);
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message === 'hostname') respond(isProjectPage(location) ? null : location.hostname);
+  if (!embedded && message === 'hostname') respond(isProjectPage(location) ? null : location.hostname);
   if (message === 'refresh') refresh();
   // The requesting tab receives the same rates with its configuration.
   if (message?.type === 'ratesChanged' && settings && !sameRates(settings.snapshot, message.snapshot)) {

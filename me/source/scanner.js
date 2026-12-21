@@ -108,6 +108,7 @@ function annotate(node, rolled) {
     price = { currency: hint, amount: parseAmount(text, hint) };
   }
   if (!price) return;
+  if (markup.monthly) price.monthly = true;
   const value = estimate(price, configuration.plan, configuration.snapshot);
   if (!value) return;
   const row = !wrapper && clippedPriceRow(source);
