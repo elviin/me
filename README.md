@@ -108,6 +108,8 @@ ME keeps links and table cells separate. It skips plain numbers and ambiguous co
 
 ## Website access
 
+ME always skips [its own GitHub repository](https://github.com/elviin/me), including its issues, pull requests, releases and raw files. This keeps the examples intact even when GitHub is on your allowed list. Your usual site rules apply to other repositories.
+
 Choose **All sites except blocked sites** or **Only allowed sites** in settings. Add a hostname or paste a web address. ME stores only the exact hostname, so `shop.example.com` and `www.example.com` have separate rules. Switching modes preserves both lists. The toolbar’s site switch edits the active list. Changes apply immediately to open pages.
 
 The content script runs in the top frame of HTTP and HTTPS pages where the browser grants access. This allows automatic price detection and updates on dynamic pages. Restrict website access in the browser for finer control. An in-app pause stops the annotations but does not revoke the browser permission.
