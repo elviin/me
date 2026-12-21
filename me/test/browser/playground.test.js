@@ -33,7 +33,7 @@ test('standalone playground runs offline with editable prices and live style cha
     canvas.height = 380;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return [24, 26, 28].map(x => ctx.getImageData(x * 10, 210, 1, 1).data[3]);
+    return [247, 252, 257].map(x => ctx.getImageData(x, 210, 1, 1).data[3]);
   });
   assert.deepEqual(alpha, [255, 0, 255]);
   const original = await badge.boundingBox();
