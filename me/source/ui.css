@@ -90,11 +90,11 @@ strong { display:block; font-size:clamp(34px,5vw,48px); line-height:1.2; margin:
 #commuteTime { color:var(--accent) }
 .example { border-top:1px solid var(--summary-line); padding-top:19px; margin-top:22px }
 .sample { flex-wrap:wrap; margin-top:10px; font-size:24px; font-weight:630 }
-.time-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; line-height:1.45; border-radius:9px; padding:3px 8px; background:#def6eb; color:#13594c }
+.time-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; line-height:1.45; border-radius:9px; padding:var(--me-pad-y, 3px) var(--me-pad-x, 8px); --me-mint:#def6eb; background:var(--me-mint); color:#13594c }
 .time-badge::before { content:''; width:14px; height:14px; flex:none; background:currentColor; mask:url(wordmark.svg) center / contain no-repeat }
 .time-badge[data-hide-icon]::before { content:none }
 @media (prefers-color-scheme:dark) {
-  .time-badge { background:#173f39; color:#b8f5de }
+  .time-badge { --me-mint:#173f39; color:#b8f5de }
 }
 .appearance { margin-top:22px; border:0; padding-bottom:0 }
 .badge-mode { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--panel); border:1px solid var(--line); padding:4px; border-radius:14px }
@@ -106,7 +106,12 @@ strong { display:block; font-size:clamp(34px,5vw,48px); line-height:1.2; margin:
   .badge-mode label:has(:checked) { outline:2px solid Highlight; text-decoration:underline }
 }
 .badge-demo { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-height:46px; font-size:14px; color:var(--muted) }
-.badge-demo input { width:46px; padding:4px; margin-inline-start:auto; cursor:pointer }
+.appearance input[type=color] { padding:4px; cursor:pointer }
+[name=customTextColor] { grid-column:2 }
+.badge-slider { grid-template-columns:1fr auto; align-items:center }
+.badge-slider [aria-hidden] { color:var(--accent) }
+.badge-slider input { grid-column:1 / -1; margin:0; padding:0; border:0; min-height:28px; background:transparent; accent-color:var(--accent); cursor:pointer }
+#demo { font-weight:600 }
 .note, #status, #issue { font-size:13px; margin-top:12px; line-height:1.55 }
 #issue { color:var(--warn) }
 #status { font-weight:600 }

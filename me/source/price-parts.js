@@ -46,6 +46,7 @@ function* containers(root) {
 function readParts(root) {
   if (root.childNodes.length < 2 || root.childNodes.length > 12) return null;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let prefix;
   let text = '';
   let parts = 0;
   let visited = 0;
@@ -54,30 +55,45 @@ function readParts(root) {
     const node = walker.currentNode;
     if (node.nodeType === Node.ELEMENT_NODE) {
       if (node.hasAttribute('data-me-time')) continue;
+      // A guarantee logo can precede a price, but never join digits across it.
+      if (!parts && node.parentElement === root && node.matches('img')) {
+        prefix = node;
+        continue;
+      }
       if (!node.matches(inline) || node.matches('[hidden],[aria-hidden="true"],[contenteditable],[role="link"],[role="button"]')) return null;
       continue;
     }
     if (node.length > 64) return null;
     const part = node.data.trim();
     if (!part) continue;
+    // Keep a separate price caption in the page, including in replacement mode.
+    if (!parts && /^(?:cena|price|preis|prix|precio|价格|السعر)\s*[:：]?$/iu.test(part)) {
+      const caption = node.parentElement === root ? node : node.parentElement;
+      if (caption.parentElement === root && caption.textContent.trim() === part) {
+        prefix = caption;
+        continue;
+      }
+    }
     // Two adjacent numbers could be a quantity and a price. Require an
     // explicit separator or two superscript cents before combining them.
-    if (/\d$/.test(text) && /^\d/.test(part)) {
-      if (!node.parentElement.matches('sup') || !/^\d{2}$/.test(part)) return null;
+    if (/[\d٠-٩۰-۹]$/.test(text) && /^[\d٠-٩۰-۹]/.test(part)) {
+      if (!node.parentElement.matches('sup') || !/^[\d٠-٩۰-۹]{2}$/.test(part)) return null;
       text += text.includes(',') ? '.' : ',';
     }
     if (/^(ab|from)$/i.test(text)) text += ' ';
     text += part;
     parts++;
   }
-  return parts > 1 ? text : null;
+  return parts > 1 ? { text, prefix } : null;
 }
 
-export function splitPrice(node, dollar, hint, defaultCurrency) {
-  if (node.length > 64 || !/\d/.test(node.data)) return null;
+export function splitPrice(node, dollar, hint, defaultCurrency, language) {
+  if (node.length > 64 || !/[\d٠-٩۰-۹]/.test(node.data)) return null;
   for (const root of containers(node.parentElement)) {
-    const price = priceIn(readParts(root), dollar, hint, { standalone: true, defaultCurrency });
-    if (price) return { source: root, price };
+    const parts = readParts(root);
+    if (!parts) continue;
+    const price = priceIn(parts.text, dollar, hint, { standalone: true, defaultCurrency, language });
+    if (price) return { source: root, price, prefix: parts.prefix };
   }
   return null;
 }

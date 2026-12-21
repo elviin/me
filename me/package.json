@@ -6,6 +6,8 @@
   "scripts": {
     "install:keychain": "node scripts/install-keychain.js",
     "build": "node scripts/build.js",
+    "playground": "node scripts/playground.js",
+    "playground:serve": "node scripts/playground.js --serve",
     "build:ios": "npm run build && node scripts/ios.js",
     "test": "node --test test/*.test.js",
     "test:browser": "npm run build && node --test test/browser/*.test.js"

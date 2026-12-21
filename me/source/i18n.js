@@ -17,12 +17,16 @@ export let locale;
 export let direction;
 let plurals, integer, percent, date;
 
-export function setLanguage(choice, browser = globalThis.chrome?.i18n?.getUILanguage?.() || globalThis.navigator?.language) {
+export function resolveLanguage(choice, browser = globalThis.chrome?.i18n?.getUILanguage?.() || globalThis.navigator?.language) {
   const preferred = typeof choice === 'string' && Object.hasOwn(messages, choice) ? choice : browser;
   const code = preferred?.split(/[-_]/)[0].toLowerCase();
-  language = Object.hasOwn(messages, code) ? code : 'en';
-  locale = language === 'zh' ? 'zh-CN' : language;
-  if (choice !== language && language === code && /^[a-z]{2}-[a-z]{2}$/i.test(preferred)) locale = preferred;
+  const language = Object.hasOwn(messages, code) ? code : 'en';
+  const regional = choice !== language && language === code && /^[a-z]{2}-[a-z]{2}$/i.test(preferred);
+  return { language, locale: regional ? preferred : language === 'zh' ? 'zh-CN' : language };
+}
+
+export function setLanguage(choice, browser) {
+  ({ language, locale } = resolveLanguage(choice, browser));
   direction = language === 'ar' ? 'rtl' : 'ltr';
   plurals = new Intl.PluralRules(locale);
   integer = new Intl.NumberFormat(locale, { useGrouping: false });

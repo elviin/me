@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+import { messages } from '../../source/i18n.js';
 
 test('Private settings request amounts only after unlock, then clear the form on timeout or tab change', async t => {
   const path = resolve('distribution');
@@ -35,6 +36,18 @@ test('Private settings request amounts only after unlock, then clear the form on
       return { ok: false };
     };
   });
+  await worker.evaluate(() => {
+    self.popupCalls = [];
+    chrome.runtime.sendNativeMessage = async (_, { action }) => {
+      self.popupCalls.push(action);
+      return { ok:true, hourly:10 };
+    };
+  });
+  await page.goto(worker.url().replace('background.js', 'popup.html'));
+  await page.locator('#controls').waitFor();
+  await page.getByText(messages.en.noRates, { exact:true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.calls), ['privateRate']);
+  assert.deepEqual(await worker.evaluate(() => self.popupCalls), []);
   await page.goto(worker.url().replace('background.js', 'options.html'));
   await page.locator('#lockPanel').waitFor();
   const income = page.locator('#income');

@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { messages } from '../source/i18n.js';
+import { browserOptions } from './bundle.js';
 
 const outdir = 'distribution';
 await mkdir(outdir, { recursive: true });
@@ -24,8 +25,5 @@ for (const theme of ['light', 'dark']) {
 await build({
   entryPoints: ['source/background.js', 'source/content_script.js', 'source/options.js', 'source/popup.js'],
   outdir,
-  bundle: true,
-  charset: 'utf8',
-  loader: { '.svg': 'dataurl' },
-  target: ['chrome120', 'edge120', 'safari17'],
+  ...browserOptions,
 });

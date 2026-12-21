@@ -3,6 +3,17 @@ import { currencies } from './model.js';
 const day = 86400000;
 export const endpoint = 'https://api.frankfurter.dev/v2/rates?providers=ecb';
 
+export function sameRates(a, b) {
+  return a === b || (!!a && !!b && a.date === b.date &&
+    currencies.every(code => a.rates[code] === b.rates[code]));
+}
+
+export function rateUpdate(change, now = Date.now()) {
+  const before = parseRates(change.oldValue?.rows, now);
+  const snapshot = parseRates(change.newValue?.rows, now);
+  return sameRates(before, snapshot) ? null : { type:'ratesChanged', snapshot };
+}
+
 export function parseRates(rows, now) {
   if (!Array.isArray(rows) || !rows.length) return null;
   const date = rows[0]?.date;

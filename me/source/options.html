@@ -114,31 +114,33 @@
                 <option value="custom" data-i18n="custom">Custom…</option>
               </select>
             </label>
-            <div class="badge-demo">
-              <span data-i18n="example">Example</span><span class="time-badge" id="demo">4h 30m</span>
-              <input name="customColor" type="color" aria-label="Custom badge background" data-aria="customColor" value="#244c91" hidden>
-            </div>
+            <label data-i18n="textColor">Text color
+              <select name="badgeTextColor">
+                <option value="auto" data-i18n="auto">Auto</option>
+                <option value="custom" data-i18n="custom">Custom…</option>
+              </select>
+            </label>
+            <input name="customColor" type="color" aria-label="Custom badge background" data-aria="customColor" value="#244c91" hidden>
+            <input name="customTextColor" type="color" aria-label="Custom text color" data-aria="customTextColor" value="#532774" hidden>
           </div>
+          <label class="badge-slider">
+            <span data-i18n="opacity">Background opacity</span><span id="opacityValue" aria-hidden="true"></span>
+            <input type="range" min="0" value="100" name="badgeOpacity">
+          </label>
           <div class="pair">
             <label data-i18n="font">Font
-              <select name="badgeFont">
-                <option value="system" data-i18n="system">System</option>
-                <option value="arial">Arial</option>
-                <option value="verdana">Verdana</option>
-                <option value="georgia">Georgia</option>
-                <option value="mono" data-i18n="mono">Monospace</option>
-              </select>
+              <select name="badgeFont"></select>
             </label>
             <label data-i18n="size">Font size
-              <select name="badgeSize">
-                <option value="auto" data-i18n="auto">Auto</option>
-                <option value="10">10 px</option>
-                <option value="12">12 px</option>
-                <option value="14">14 px</option>
-                <option value="16">16 px</option>
-                <option value="18">18 px</option>
-              </select>
+              <select name="badgeSize"></select>
             </label>
+          </div>
+          <label class="badge-slider">
+            <span data-i18n="padding">Badge padding</span><span id="paddingValue" aria-hidden="true"></span>
+            <input type="range" min="0" value="100" name="badgePadding">
+          </label>
+          <div class="badge-demo">
+            <span data-i18n="example">Example</span><span class="time-badge" id="demo">4h 30m</span>
           </div>
         </fieldset>
         <p id="issue" role="alert"></p>

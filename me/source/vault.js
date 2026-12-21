@@ -1,34 +1,35 @@
 import { budget, planFromRate, readPreferences, validate } from './model.js';
 import { siteKeys, siteEnabled } from './sites.js';
-import { language } from './i18n.js';
+import { resolveLanguage } from './i18n.js';
 
 const host = 'io.github.elviin.me';
 const keys = ['profile', 'settings', 'global', 'enabled', 'appearance', 'language', 'revision', ...siteKeys];
 const native = message => chrome.runtime.sendNativeMessage(host, message);
 
 export function appleKeychain(send = native, locked = false) {
-  async function request(action, id, fields) {
+  async function request(action, id, choice, fields) {
+    const { language } = resolveLanguage(choice);
     const response = await send({ action, id, language, ...fields });
     if (response?.ok !== true) throw Error('Keychain unavailable');
     return response;
   }
   return {
-    async read(id) {
-      const { income, costs } = await request(locked ? 'privateRead' : 'read', id);
+    async read(id, language) {
+      const { income, costs } = await request(locked ? 'privateRead' : 'read', id, language);
       if (!Number.isFinite(income) || !Number.isFinite(costs)) throw Error('Invalid Keychain response');
       return { income, costs };
     },
-    async write(id, amounts, minutes) {
-      if (!locked) return request('write', id, { amounts });
-      const result = await request('privateWrite', id, { amounts, minutes });
+    async write(id, amounts, minutes, language) {
+      if (!locked) return request('write', id, language, { amounts });
+      const result = await request('privateWrite', id, language, { amounts, minutes });
       if (result.verified !== true) throw Error('Private write not verified');
     },
-    async rate(id) {
-      const { hourly } = await request('privateRate', id);
+    async rate(id, language) {
+      const { hourly } = await request('privateRate', id, language);
       if (!Number.isFinite(hourly) || hourly <= 0) throw Error('Invalid rate');
       return hourly;
     },
-    remove: id => request(locked ? 'privateRemove' : 'remove', id),
+    remove: (id, language) => request(locked ? 'privateRemove' : 'remove', id, language),
   };
 }
 
@@ -44,11 +45,11 @@ export function profileStore(storage, drivers) {
       // Opening settings, the toolbar or a shop never requests the amounts.
       delete profile.income;
       delete profile.costs;
-      plan = planFromRate(profile, await drivers.private.rate(vault.id));
+      plan = planFromRate(profile, await drivers.private.rate(vault.id, data.language));
       if (!plan) throw Error('Invalid private profile');
     } else {
       if (vault) {
-        Object.assign(profile, await drivers[driver].read(vault.id));
+        Object.assign(profile, await drivers[driver].read(vault.id, data.language));
         if (validate(profile)) throw Error('Invalid stored profile');
       }
       plan = budget(profile);
@@ -60,22 +61,22 @@ export function profileStore(storage, drivers) {
   }
 
   async function current(revision) {
-    const data = await storage.get(['profile', 'revision']);
+    const data = await storage.get(['profile', 'revision', 'language']);
     if (data.revision !== revision) throw Error('Stale settings');
-    return data.profile;
+    return data;
   }
 
   async function unlock(revision) {
-    const profile = await current(revision);
+    const { profile, language } = await current(revision);
     if (profile?.vault?.driver !== 'private') throw Error('No private profile');
-    const amounts = await drivers.private.read(profile.vault.id);
+    const amounts = await drivers.private.read(profile.vault.id, language);
     await current(revision);
     if (validate({ ...profile, ...amounts })) throw Error('Invalid private profile');
     return amounts;
   }
 
   async function saveAppearance(appearance, revision) {
-    const profile = await current(revision);
+    const { profile } = await current(revision);
     if (profile?.vault?.driver !== 'private') throw Error('No private profile');
     const next = crypto.randomUUID();
     await storage.set({ appearance, revision: next });
@@ -85,7 +86,8 @@ export function profileStore(storage, drivers) {
   async function save(profile, appearance, driver, revision) {
     const plan = budget(profile);
     if (!plan) throw Error('Invalid profile');
-    const old = (await current(revision))?.vault;
+    const { profile: previous, language } = await current(revision);
+    const old = previous?.vault;
     // A storage downgrade must be authenticated even if settings are open.
     if (old?.driver === 'private' && driver !== 'private') await unlock(revision);
     const { income, costs, ...record } = profile;
@@ -94,26 +96,26 @@ export function profileStore(storage, drivers) {
     if (driver === 'local') Object.assign(record, { income, costs });
     else {
       if (!target) throw Error('Unknown vault');
-      await target.write(next, { income, costs }, plan.total);
+      await target.write(next, { income, costs }, plan.total, language);
       record.vault = { driver, id: next };
     }
     try {
       if (driver === 'private') {
         // The helper verifies the amounts within its authenticated operation.
-        if (await target.rate(next) !== plan.hourly) throw Error('Rate verification failed');
+        if (await target.rate(next, language) !== plan.hourly) throw Error('Rate verification failed');
       } else if (target) {
-        const check = await target.read(next);
+        const check = await target.read(next, language);
         if (check.income !== income || check.costs !== costs) throw Error('Vault verification failed');
       }
       await current(revision);
       await storage.set({ profile: record, settings: [], appearance, revision: next });
     } catch (error) {
-      if (target) await target.remove(next).catch(() => {});
+      if (target) await target.remove(next, language).catch(() => {});
       throw error;
     }
     let cleanupFailed = false;
     if (old) {
-      try { await drivers[old.driver].remove(old.id); }
+      try { await drivers[old.driver].remove(old.id, language); }
       catch { cleanupFailed = true; }
     }
     return { revision: next, cleanupFailed };

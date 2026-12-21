@@ -72,6 +72,77 @@ test('Alza prices without Kč convert from CZK, including VAT, variants and savi
   assert.match(await page.locator('body').innerText(), /bez DPH\s16\s527,-/);
 });
 
+async function openCzechShop(t, url, body) {
+  const path = resolve('distribution');
+  const context = await chromium.launchPersistentContext('', {
+    channel:'chromium', args:['--disable-extensions-except=' + path, '--load-extension=' + path],
+  });
+  t.after(() => context.close());
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await worker.evaluate(() => chrome.storage.local.set({
+    profile:{currency:'CZK', dollar:'USD', income:30000, costs:20400, hours:160, trips:0, minutes:0, workdays:20},
+    fx:{rows:[], retryAfter:Date.now()+3600000},
+  }));
+  const page = await context.newPage();
+  page.setDefaultTimeout(4000);
+  await page.route(url, route => route.fulfill({ contentType:'text/html; charset=utf-8', body }));
+  await page.goto(url);
+  return { page, worker };
+}
+
+test('Allegro split prices keep the guarantee icon and price caption', async t => {
+  const url = 'https://allegro.cz/produkt/lego-city-60500-dodavka-lego-92b6f3df-b5b0-44d6-9b7f-53f8454b5886?offerId=18168649283';
+  const { page, worker } = await openCzechShop(t, url, `<!doctype html>
+    <style>#price { display:flex; align-items:center; font: bold 24px system-ui } #caption { margin-right:6px; font-size:16px }</style>
+    <div id="price"><img alt="Logo Záruky nejnižší ceny" width="20" height="20"><span id="caption">cena<!-- --> </span><span id="amount">447</span>&nbsp;<span></span><span id="currency">Kč</span></div>
+    <div><img alt="Product"><span>SKU</span><span>447</span><span>Kč</span></div>
+    <div><span>447</span><img alt="Other product"><span>Kč</span></div>`);
+  const badge = page.locator('#currency + [data-me-time]');
+  await badge.waitFor();
+  assert.equal(await page.locator('[data-me-time]').count(), 1);
+  const session = await page.context().newCDPSession(page);
+  const shows = async time => (await session.send('Accessibility.getFullAXTree')).nodes.some(
+    n => n.name?.value === time + ' in work and travel. Show breakdown');
+  assert.ok(await shows('7h 27m'));
+  await page.locator('#amount').evaluate(el => { el.textContent = '360'; });
+  assert.ok(await shows('6h'));
+  await session.detach();
+  await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true } }));
+  await page.locator('#price [data-me-replace]').waitFor();
+  for (const selector of ['img', '#caption']) assert.ok(await page.locator('#price ' + selector).isVisible());
+  for (const selector of ['#amount', '#currency']) assert.ok(await page.locator(selector).isHidden());
+  await worker.evaluate(() => chrome.storage.local.set({ enabled:false }));
+  await badge.waitFor({ state:'detached' });
+  assert.match(await page.locator('#price').innerText(), /360\s*Kč/);
+});
+
+test('Datart displays one badge outside the discount and keeps the coupon instructions', async t => {
+  const url = 'https://www.datart.cz/zvlhcovac-vzduchu-rohnson-r-9588-cool-warm-cerny.html';
+  const discount = '<div aria-hidden="true" class="discount"><div class="discount-text-container"><span class="discount-price">799&nbsp;Kč</span><span class="discount-text">Koupit s kódem</span></div></div>';
+  const { page, worker } = await openCzechShop(t, url, `<!doctype html>
+    <section id="offer">${discount}</section>
+    <section id="copy">${discount}<span>799&nbsp;Kč</span></section>
+    <section style="display:none">${discount}</section>
+    <main aria-hidden="true"><span class="price">200 Kč</span></main>`);
+  const badge = page.locator('#offer .discount + [data-me-time]');
+  await badge.waitFor();
+  assert.equal(await page.locator('[data-me-time]').count(), 2);
+  assert.equal(await page.locator('#copy .discount + [data-me-time]').count(), 0);
+  await badge.click();
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send('Accessibility.getFullAXTree');
+  assert.ok(nodes.some(n => /^CZK\s799\.00$/.test(n.name?.value)));
+  await session.detach();
+  await page.keyboard.press('Escape');
+  await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true } }));
+  await page.locator('#offer [data-me-replace]').waitFor();
+  assert.ok(await page.locator('#offer .discount-price').isHidden());
+  assert.ok(await page.locator('#offer .discount-text').isVisible());
+  await worker.evaluate(() => chrome.storage.local.set({ enabled:false }));
+  await badge.waitFor({ state:'detached' });
+  assert.ok(await page.locator('#offer .discount-price').isVisible());
+});
+
 test('a listing behind a startup dialog is annotated once after dismissal', async t => {
   const path = resolve('distribution');
   const context = await chromium.launchPersistentContext('', {

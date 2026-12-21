@@ -40,7 +40,7 @@ async function setup() {
   get('amount').oninput = get('currency').onchange = convert;
   convert();
   get('rates').textContent = t('checking');
-  snapshot = (await chrome.runtime.sendMessage('configuration').catch(() => null))?.snapshot;
+  snapshot = await chrome.runtime.sendMessage('rates').catch(() => null);
   get('rates').textContent = snapshot ? rateLabel(snapshot.date) : t('noRates');
   convert();
 }

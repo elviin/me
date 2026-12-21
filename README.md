@@ -21,6 +21,12 @@ ME shows how much work and travel it takes to pay for a purchase. A €60 purcha
 
 Select a screenshot to view it at full size.
 
+## Try ME without installing it
+
+Open [ME-playground.html](me/playground/ME-playground.html) on GitHub, click **Download raw file**, then open the downloaded file in your browser. The demo runs offline with a sample budget and fixed exchange rates. It never reads or changes your extension settings.
+
+Enter a price or choose an example. Drag the padding and opacity sliders to see the badge change, or try the same amount in seven languages. Click a badge to see the calculation.
+
 ## Install on desktop Chrome or Edge
 
 **[Download ME v0.1.0 for Chrome and Edge (ZIP)](https://github.com/elviin/me/releases/download/v0.1.0/ME-extension.zip)**
@@ -49,7 +55,13 @@ Under **Price badge**, choose **Work time** (the default) or **% of balance**. W
 
 ME normally keeps the shop’s price visible and can put the badge on a second line in narrow cards. Turn on **Replace original price** to hide recognized amounts and show only the badge. This changes the display while ME is active. The shop still has the original price. Switch off replacement or pause ME to restore it.
 
-Choose a font, size and background colour. Turn off **Show app icon** for a text-only badge in either mode. **Auto** uses 12 px text and smaller type in tight spaces. Choose a fixed size from 10 to 18 px for more control. Mint follows the system theme. For a custom colour, ME automatically picks light or dark text. The example uses a fixed value so you can preview the style while keeping your finances hidden. Save to apply it to open shopping tabs.
+Choose a font, size and background colour. Turn off **Show app icon** for a text-only badge in either mode. **Auto** uses 12 px text and smaller type in tight spaces. Choose a fixed size from 10 to 18 px for more control.
+
+**Background opacity** ranges from 0% (transparent) to 100% (solid). The text and ME icon stay fully visible. **Text color** defaults to Auto, which follows the system theme for Mint and picks light or dark text for other backgrounds. Choose **Custom** to set your own colour for the text and icon. With a transparent background, check the contrast on the sites you use.
+
+Drag **Badge padding** to change the space around the text and icon. The preview updates as you drag. At 100% the badge has its original spacing. At 0% there’s no extra padding, and 200% doubles it. ME limits padding in tight spaces to keep badges from getting clipped.
+
+The example uses a fixed value so you can preview the style while keeping your finances hidden. Save to apply it to open shopping tabs.
 
 ## Build from source
 
@@ -102,7 +114,11 @@ After a failed request, ME retries on the next use after an hour. It accepts a c
 
 For prices such as **19 998,-** without a currency symbol, ME uses CZK when the shop declares CZK in its price metadata or when the site uses a `.cz` domain and provides no currency. Explicit currency symbols and codes take precedence over the domain.
 
-ME recognizes currency codes, common symbols and some structured price markup. Choose the meaning of a bare dollar sign or skip it. ME can combine nearby price fragments, including a separate currency symbol, a decimal separator and superscript cents. It also reads some animated digits and prices inside open web components. For an explicit range such as **EUR 949,99 bis EUR 1.389,99**, one badge shows both estimates.
+ME recognizes currency codes, common symbols and some structured price markup. Choose the meaning of a bare dollar sign or skip it. ME expands amounts such as **€2K**, **2,5 tis. Kč** and **US$64.6 billion** before converting them to work time. A currency is still required, so **2K reviews** gets no badge.
+
+ME reads common scale words in English, Czech, German, French, Spanish, Chinese and Arabic. For ambiguous terms it uses the nearest HTML language tag. For example, English **billion** means a thousand million and German **Billion** means a million million. Without a language tag ME interprets **billion** in English. Changing the extension language only changes how the result is displayed.
+
+ME can combine nearby price fragments, including a separate currency symbol, a decimal separator and superscript cents. It also reads some animated digits and prices inside open web components. For an explicit range such as **EUR 949,99 bis EUR 1.389,99**, one badge shows both estimates.
 
 ME keeps links and table cells separate. It skips plain numbers and ambiguous combinations of prices. Complex layouts, images, embedded frames and closed shadow trees can be missed. For prices inside links or buttons the label stays passive to preserve the original action. Use the popup calculator for these cases.
 
@@ -133,6 +149,21 @@ ME verifies a new Keychain item before replacing the locally stored amounts with
 ME’s content script receives a derived rate and schedule information for calculations. It does not need your income or fixed costs. The rate and schedule together reveal your disposable monthly balance. Someone who sees a price with a time or percentage can also infer the rate or balance. Pause ME from the toolbar before sharing your screen if that matters to you.
 
 ## Development
+
+### How the parts fit together
+
+- [The content script](me/source/content_script.js) connects browser messages to [the scanner](me/source/scanner.js). The offline playground calls the same scanner with sample data.
+- [Price parsing](me/source/prices.js) works on plain text. [Price fragments](me/source/price-parts.js) combine nearby DOM nodes. Keep exceptions for specific shop markup in [shop-markup.js](me/source/shop-markup.js).
+- [The model](me/source/model.js) calculates work time and the share of the monthly balance. [Placement](me/source/placement.js) manages layout and restores the original price. [Appearance](me/source/appearance.js) supplies the badge styles and settings controls.
+- [The background worker](me/source/background.js) loads the derived plan from [the profile store](me/source/vault.js). Changes to [exchange rates](me/source/rates.js) can update open tabs without another vault read.
+
+### Price playground
+
+From `me/`, run `npm run playground` to rebuild `playground/ME-playground.html` after changing the playground or the code it bundles. Commit the updated file with the source changes. The browser suite checks that the downloadable copy is current.
+
+To try the same examples with your installed extension, run `npm run playground:serve` and open [the local playground](http://127.0.0.1:4173/). Enable ME for the site and use your extension settings. Stop the local server with Ctrl+C.
+
+### Tests
 
 From `me/`, run
 

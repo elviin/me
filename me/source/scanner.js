@@ -1,0 +1,249 @@
+import { badge } from './badge.js';
+import { setLanguage } from './i18n.js';
+import { estimate } from './model.js';
+import { priceIn, parseAmount } from './prices.js';
+import { insideScope, priceScope, rollingText, splitPrice } from './price-parts.js';
+import { ignoredMarkup, labelledButton, pageCurrency, shopMarkup, structured } from './shop-markup.js';
+import { compact, conceal, fitLabels, resetLayout, setCompact } from './placement.js';
+
+const excluded = 'script,style,noscript,textarea,input,select,template,code,pre,svg,canvas,[hidden],[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-me-time],' + ignoredMarkup;
+const labels = new Map();
+const shadowRoots = new Set();
+const rollingRoots = new Set();
+let configuration;
+let defaultCurrency;
+
+// A one-line price can clip the entire badge. Leave the shop's overflow rules
+// alone and place the time just below the outermost clipped price-only wrapper.
+function clippedPriceRow(source) {
+  const text = source.textContent.trim();
+  let row;
+  const start = source.nodeType === Node.ELEMENT_NODE ? source : source.parentElement;
+  for (let el = start; el && el !== document.body; el = el.parentElement) {
+    if (el.childElementCount > 4 || el.textContent.trim() !== text) break;
+    const style = getComputedStyle(el);
+    if (style.webkitLineClamp === '1' ||
+        (['hidden', 'clip'].includes(style.overflowX) && (style.whiteSpace === 'nowrap' || style.textOverflow === 'ellipsis'))) {
+      row = el;
+    }
+  }
+  return row;
+}
+
+// Some shops put a single accessible price next to the same amount drawn
+// in several aria-hidden fragments. Hide both only when the values agree.
+function visualCopy(row, price) {
+  const visual = row?.previousElementSibling;
+  if (!visual || visual.matches('a,button') || visual.querySelector('a,button,input')) return;
+  if (!visual.matches('[aria-hidden="true"]') && !visual.querySelector('[aria-hidden="true"]')) return;
+  const text = visual.textContent.replace(/\s+/g, ' ').replace(/ ?([.,]) ?/g, '$1');
+  const copy = priceIn(text, configuration.plan.dollar, price.currency, { standalone: true, language: priceLanguage(visual) });
+  if (copy?.amount === price.amount) return visual;
+}
+
+// Some stores exclude the visible amount from the accessibility tree.
+// A crossed-out amount can share a price wrapper with a discount percentage.
+// Parse only the amount and anchor outside the wrapper to avoid the strike.
+const priceMarker = '[itemprop="price"],[class*="price" i],[data-testid*="price" i]';
+function visiblePrice(el, wrapper) {
+  // A promotion can group a standalone price with coupon instructions.
+  // Never treat an entire hidden page or carousel as a price wrapper.
+  const promotion = wrapper.matches('[class*="discount" i]') && el.matches(priceMarker) &&
+    (el.parentElement === wrapper || el.parentElement?.parentElement === wrapper);
+  if (!promotion && (!wrapper.matches(priceMarker) || (el !== wrapper && !el.matches('del,s')))) return false;
+  if (el.childElementCount || !el.getClientRects().length) return false;
+  const css = getComputedStyle(el);
+  if (css.visibility !== 'visible' || css.opacity === '0') return false;
+  if (wrapper !== el && getComputedStyle(wrapper).opacity === '0') return false;
+  const text = el.textContent.trim();
+  if (!priceIn(text, configuration.plan.dollar, undefined, { standalone: true, language: priceLanguage(el) })) return false;
+  // Prefer a matching accessible sibling that the regular scan will annotate.
+  return ![wrapper.previousElementSibling, wrapper.nextElementSibling].some(sibling =>
+    sibling && !sibling.matches('[aria-hidden="true"],[hidden]') && sibling.textContent.trim() === text);
+}
+
+// Element.closest stops at a shadow boundary. A price can still be inside a
+// link or an excluded control in the component's enclosing document.
+function within(element, selector) {
+  for (let el = element; el; el = el.getRootNode().host) {
+    if (el.closest(selector)) return true;
+  }
+  return false;
+}
+
+function priceLanguage(element) {
+  for (let el = element; el; el = el.getRootNode().host) {
+    const owner = el.closest('[lang]');
+    if (owner) return owner.getAttribute('lang');
+  }
+}
+
+function annotate(node, rolled) {
+  const parent = rolled ? node : node.parentElement;
+  if (!parent || !node.isConnected || parent.closest(excluded)) return;
+  const group = rolled ? node : parent.closest(structured);
+  if (labels.has(group || node)) return;
+  const markup = shopMarkup(parent, group);
+  if (!markup) return;
+  let { wrapper } = markup;
+  const hidden = (markup.visibilityRoot ?? parent).closest('[aria-hidden="true"]');
+  let payment;
+  if (hidden) {
+    payment = labelledButton(hidden, parent);
+    if (payment) wrapper = payment;
+    else if (visiblePrice(parent, hidden)) wrapper = hidden;
+    else return;
+    if (wrapper.parentElement?.closest('[aria-hidden="true"]')) return;
+  }
+  const hint = parent.closest('[itemprop="offers"]')?.querySelector('[itemprop="priceCurrency"]')?.content;
+  const language = priceLanguage(parent);
+  const split = !group && splitPrice(node, configuration.plan.dollar, hint, defaultCurrency, language);
+  const source = split?.source || group || node;
+  if (labels.has(source)) return;
+  const text = markup.text ?? rolled ?? source.textContent;
+  const replace = configuration.appearance?.replace === true;
+  const context = replace && !group && !split ? {} : null;
+  let price = split?.price || priceIn(text, configuration.plan.dollar, hint, { context, defaultCurrency, language, standalone: !!rolled });
+  if (!price && hint && group?.matches('[itemprop="price"]')) {
+    price = { currency: hint, amount: parseAmount(text, hint) };
+  }
+  if (!price) return;
+  const value = estimate(price, configuration.plan, configuration.snapshot);
+  if (!value) return;
+  const row = !wrapper && clippedPriceRow(source);
+  // Keep the badge inside the same card or link, after all price fragments.
+  let anchor = wrapper || row || (split ? source.lastChild : source);
+  if (anchor !== source && anchor.nextSibling?.hasAttribute?.('data-me-time')) return;
+  const interactive = !markup.passive && !payment && !within(parent, 'button,a,[role="button"],[role="radio"],label,summary');
+  const host = badge(price, value, configuration.plan, interactive, configuration.appearance, context);
+  if (split && !row) host.setAttribute('data-me-split', '');
+  setCompact(host, row || payment ? compact.row : markup.mode, parent);
+  let restore;
+  if (replace) {
+    const inside = split || group?.matches('a,button,[role="button"]');
+    const visual = visualCopy(row, price);
+    const showCopy = visual && conceal(visual, false);
+    const showPrice = conceal(source, inside, split?.prefix);
+    restore = () => { showPrice(); showCopy?.(); };
+    if (!wrapper && !row) {
+      if (inside) anchor = source.lastChild;
+      else if (source.nodeType === Node.TEXT_NODE) anchor = source.parentElement;
+    }
+  }
+  labels.set(source, { host, anchor, restore });
+  anchor.after(host);
+}
+
+function scan(root) {
+  if (root.nodeType === Node.TEXT_NODE) return annotate(root);
+  if (!(root instanceof ShadowRoot) && (root.nodeType !== Node.ELEMENT_NODE || root.closest(excluded))) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  do {
+    const node = walker.currentNode;
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (/[\d٠-٩۰-۹]/.test(node.data)) annotate(node);
+    } else if (node.shadowRoot && !within(node, excluded + ',[aria-hidden="true"]')) {
+      shadowRoots.add(node.shadowRoot);
+      scan(node.shadowRoot);
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const rolled = rollingText(node);
+      if (rolled !== null) {
+        rollingRoots.add(node);
+        if (rolled) annotate(node, rolled);
+      }
+    }
+  } while (walker.nextNode());
+}
+
+function observe() {
+  const options = {
+    childList: true, subtree: true, characterData: true, attributeFilter: ['aria-hidden', 'hidden'],
+  };
+  observer.observe(document.body, options);
+  // Subtree observation doesn't cross shadow boundaries.
+  for (const root of shadowRoots) {
+    if (root.isConnected) observer.observe(root, options);
+    else shadowRoots.delete(root);
+  }
+  // Only watch inline styles inside known digit stacks.
+  for (const root of rollingRoots) {
+    if (root.isConnected) observer.observe(root, { subtree: true, attributeFilter: ['style'] });
+    else rollingRoots.delete(root);
+  }
+}
+
+const observer = new MutationObserver(records => {
+  const changed = new Set();
+  const scopes = new Set();
+  for (const record of records) {
+    if (record.type === 'childList' &&
+        [...record.addedNodes, ...record.removedNodes].every(node => node.hasAttribute?.('data-me-time'))) continue;
+    if (record.target instanceof ShadowRoot) {
+      for (const added of record.addedNodes) changed.add(added);
+      continue;
+    }
+    const element = record.type === 'characterData' ? record.target.parentElement : record.target;
+    if (!element) continue;
+    if (rollingRoots.size) {
+      const column = element.closest('[aria-hidden="true"]');
+      const root = column?.parentElement;
+      if (rollingRoots.has(root)) {
+        changed.add(root);
+        continue;
+      }
+    }
+    const group = element.closest(structured);
+    const scope = group || priceScope(element, labels);
+    if (scope) {
+      changed.add(scope);
+      if (!group) scopes.add(scope);
+    } else if (record.type === 'attributes') {
+      // Outside a split price, rescan only when a dialog reveals a subtree.
+      if (!element.matches('[hidden],[aria-hidden="true"]')) changed.add(element);
+    } else if (record.type === 'characterData') changed.add(record.target);
+    else for (const added of record.addedNodes) changed.add(added);
+  }
+  if (!changed.size && !records.some(record => record.removedNodes.length)) return;
+  // Wrapping a text node in replacement mode must not trigger our own scan.
+  observer.disconnect();
+  let resized = false;
+  for (const [source, { host, anchor, restore }] of labels) {
+    if (changed.has(source) || !source.isConnected || host.previousSibling !== anchor || insideScope(source, scopes)) {
+      host.remove();
+      restore?.();
+      resized = true;
+      labels.delete(source);
+      if (source.isConnected) changed.add(source);
+    }
+  }
+  const previous = labels.size;
+  for (const node of changed) scan(node);
+  if (resized) resetLayout();
+  if (resized || labels.size !== previous) fitLabels(labels);
+  observe();
+});
+
+export function clearBadges() {
+  observer.disconnect();
+  shadowRoots.clear();
+  rollingRoots.clear();
+  resetLayout();
+  for (const { host, restore } of labels.values()) {
+    host.remove();
+    restore?.();
+  }
+  labels.clear();
+  configuration = undefined;
+}
+
+export function showBadges(result) {
+  if (!result || !document.body) return;
+  configuration = result;
+  setLanguage(result.language);
+  defaultCurrency = pageCurrency();
+  scan(document.body);
+  fitLabels(labels);
+  observe();
+}
+
+window.addEventListener('resize', () => { resetLayout(); fitLabels(labels); });

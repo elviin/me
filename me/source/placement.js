@@ -1,10 +1,18 @@
 // Presentation changes are confined to the price and its nearest containers.
 // Never change a carousel's width or its scrolling behaviour.
+export const compact = { swatch:'', row:'row', reference:'reference', bar:'bar', saving:'saving' };
 const style = new CSSStyleSheet();
 style.replaceSync(`
   [data-me-original] { display:none !important }
   [data-me-grow] { height:auto !important; max-height:none !important; flex-shrink:0 !important }
   [data-me-wrap] { flex-wrap:wrap !important }
+  /* Use the chart's vertical padding while a label is present, leaving
+     its data-driven width alone. This also applies inside open roots. */
+  .box24Bar:has(> .box24Label > [data-me-compact="${compact.bar}"]) {
+    padding-block: 0 !important;
+    display: grid !important;
+    align-content: center;
+  }
 `);
 
 function installStyles(node) {
@@ -12,12 +20,19 @@ function installStyles(node) {
   if (!root.adoptedStyleSheets.includes(style)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
 }
 
+export function setCompact(host, mode, parent) {
+  if (mode === undefined) return;
+  if (mode === compact.bar) installStyles(parent);
+  host.dataset.meCompact = mode;
+}
+
 // Keep original text nodes intact so a shop can still update them. Leave
 // links, buttons and surrounding content in the page's own DOM.
-export function conceal(source, inside) {
+export function conceal(source, inside, prefix) {
   installStyles(source);
   const undo = [];
   const nodes = inside ? [...source.childNodes] : [source];
+  if (prefix) nodes.splice(0, nodes.indexOf(prefix) + 1);
   for (const node of nodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       if (!node.data.trim()) continue;
@@ -64,7 +79,7 @@ export function fitLabels(labels) {
     frame = null;
     const changes = [];
     for (const { host } of labels.values()) {
-      if (host.hasAttribute('data-me-compact') && host.dataset.meCompact !== 'row') continue;
+      if (host.hasAttribute('data-me-compact') && host.dataset.meCompact !== compact.row) continue;
       const rect = host.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
       let flex;
@@ -79,7 +94,7 @@ export function fitLabels(labels) {
         if (bounds.width > 500 || !bounds.width || box.scrollWidth > bounds.width * 2.5) break;
         if (clipX && (rect.right > bounds.right + 1 || rect.left < bounds.left - 1) && !host.hasAttribute('data-me-compact')) {
           changes.push(() => {
-            host.dataset.meCompact = 'row';
+            host.dataset.meCompact = compact.row;
             stacked.add(host);
             if (flex) mark(flex, 'data-me-wrap', wrapped);
           });
