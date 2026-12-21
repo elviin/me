@@ -59,7 +59,12 @@ export function estimate(price, plan, snapshot) {
   const amount = price.amount * rate;
   const minutes = amount * 60 / plan.hourly;
   if (!Number.isFinite(minutes) || minutes <= 0 || minutes > Number.MAX_SAFE_INTEGER) return null;
-  return { amount, minutes, date: foreign ? snapshot.date : null };
+  const value = { amount, minutes, date: foreign ? snapshot.date : null };
+  if (price.upper) {
+    value.upper = estimate(price.upper, plan, snapshot);
+    if (!value.upper) return null;
+  }
+  return value;
 }
 
 export function duration(minutes) {

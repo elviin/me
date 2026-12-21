@@ -1,5 +1,37 @@
 import { priceIn } from './prices.js';
 
+// A rotating digit is a clipped stack of 0–9. Read its target offset, never
+// the concatenation of all ten digits. An empty string means it's unsettled.
+export function rollingText(root) {
+  if (root.childElementCount < 2 || root.childElementCount > 24 ||
+      root.firstElementChild.getAttribute('aria-hidden') !== 'true') return null;
+  let text = '';
+  let rolling = false;
+  let settled = true;
+  for (const column of root.children) {
+    if (column.getAttribute('aria-hidden') !== 'true' || column.childElementCount !== 1) return null;
+    const strip = column.firstElementChild;
+    if (!strip.childElementCount) {
+      const symbol = strip.textContent.trim();
+      if (!symbol || symbol.length > 4) return null;
+      text += symbol;
+      continue;
+    }
+    if (strip.childElementCount !== 10 || !['hidden', 'clip'].includes(getComputedStyle(column).overflowY)) return null;
+    for (let i = 0; i < 10; i++) {
+      if (strip.children[i].textContent.trim() !== String(i)) return null;
+    }
+    rolling = true;
+    const offset = strip.style.transform.match(/^translateY\((-?\d+(?:\.\d+)?)%\)$/);
+    const digit = offset && -Number(offset[1]) / 100;
+    if (!Number.isInteger(digit) || digit < 0 || digit > 9) settled = false;
+    else text += digit;
+  }
+  // Timers and percentage counters use the same animation.
+  if (!rolling || !/[\p{Sc}\p{L}]/u.test(text)) return null;
+  return settled ? text : '';
+}
+
 // Only combine a small run of formatting elements. Never walk across links,
 // table cells, form controls or product cards looking for a currency symbol.
 const inline = 'span,b,strong,em,i,small,sup,bdi,wbr';

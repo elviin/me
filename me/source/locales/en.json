@@ -109,7 +109,6 @@
   "badTravel": "Check the round-trip minutes and total monthly hours.",
   "breakdown": "Work time breakdown",
   "close": "Close",
-  "total": "{time} total · workdays per month: {days}",
   "commuting": "Commuting",
   "annual": "One year",
   "ofBalance": "Of monthly balance",

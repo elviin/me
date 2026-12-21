@@ -7,14 +7,15 @@ style.replaceSync(`
   [data-me-wrap] { flex-wrap:wrap !important }
 `);
 
-function installStyles() {
-  if (!document.adoptedStyleSheets.includes(style)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, style];
+function installStyles(node) {
+  const root = node.getRootNode();
+  if (!root.adoptedStyleSheets.includes(style)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
 }
 
 // Keep original text nodes intact so a shop can still update them. Leave
 // links, buttons and surrounding content in the page's own DOM.
 export function conceal(source, inside) {
-  installStyles();
+  installStyles(source);
   const undo = [];
   const nodes = inside ? [...source.childNodes] : [source];
   for (const node of nodes) {
@@ -50,7 +51,7 @@ export function resetLayout() {
 }
 
 function mark(el, attr, set) {
-  installStyles();
+  installStyles(el);
   el.setAttribute(attr, '');
   set.add(el);
 }

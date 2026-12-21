@@ -109,7 +109,6 @@
   "badTravel": "请核对往返分钟数和每月总小时数。",
   "breakdown": "工作时间明细",
   "close": "关闭",
-  "total": "共 {time} · 每月工作 {days} 天",
   "commuting": "通勤",
   "annual": "一年合计",
   "ofBalance": "占月结余",

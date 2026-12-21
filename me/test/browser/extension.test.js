@@ -219,6 +219,24 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
     await store.keyboard.press('Escape');
     await session.detach();
   });
+  await t.test('the breakdown scales work and travel using the same workday as the headline', async () => {
+    const session = await context.newCDPSession(store);
+    const price = store.locator('#price');
+    // The test profile has 160 hours of work and 5 hours of travel over 20 days.
+    for (const [amount, total, work, travel] of [
+      [1377, '1 month 8 workdays', '1 month 7 workdays', '6h 53m'],
+      [13000, '1 year 1 month', '1 year 1 month', '7 workdays 7h'],
+    ]) {
+      await price.evaluate((el, amount) => { el.textContent = '€' + amount; }, amount);
+      await price.locator('[data-me-time]').click();
+      const { nodes } = await session.send('Accessibility.getFullAXTree');
+      const text = nodes.filter(n => n.role.value === 'StaticText').map(n => n.name.value);
+      const start = text.indexOf(total);
+      assert.deepEqual(text.slice(start, start + 4), [total, '20 workdays per month', work, travel]);
+      await store.keyboard.press('Escape');
+    }
+    await session.detach();
+  });
   await t.test('monthly balance divider scales to the price and caps at a full bar in both themes', async () => {
     const session = await context.newCDPSession(store);
     const price = store.locator('#price');
@@ -339,6 +357,41 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
     await count(2);
     await store.locator('#whole').evaluate(el => { el.textContent = '1,029.'; });
     await count(3);
+  });
+
+  await t.test('a visible payment label referenced by a submit button gets one badge outside the control', async () => {
+    const url = 'https://shop.example/payment';
+    const body = `<!doctype html>
+      <style>
+        .a-button { display:inline-block; border:2px solid #1766a8; border-radius:8px; overflow:hidden }
+        .a-button-inner { display:block; position:relative; padding:8px; font:14px/20px system-ui }
+        .a-button-inner input { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+      </style>
+      <span class="a-button"><span class="a-button-inner">
+        <input type="submit" aria-labelledby="ipt-cx-swatch-pay-in-full-0-announce">
+        <span class="a-button-text" id="ipt-cx-swatch-pay-in-full-0-announce" aria-hidden="true">
+          <div class="ipt-cx-swatch-container">
+            <div class="ipt-cx-swatch-price-container"><span class="ipt-cx-swatch-price">€1,534.63</span></div>
+            <div class="ipt-cx-swatch-label-container"><span>Pay in full</span></div>
+          </div>
+        </span>
+      </span></span>
+      <div><input type="submit" aria-labelledby="elsewhere"><span id="copy" aria-hidden="true">€1,534.63</span></div>`;
+    await store.route(url, route => route.fulfill({ contentType:'text/html; charset=utf-8', body }));
+    await store.goto(url);
+    const badge = store.locator('.a-button + [data-me-time]');
+    await badge.waitFor();
+    assert.equal(await store.locator('[data-me-time]').count(), 1);
+    const button = store.getByRole('button', { name: '€1,534.63 Pay in full', exact: true });
+    await button.click({ trial:true });
+    assert.ok((await badge.boundingBox()).y >= await button.evaluate(el => el.getBoundingClientRect().bottom));
+    const previous = await badge.elementHandle();
+    await store.locator('.ipt-cx-swatch-price').evaluate(el => { el.firstChild.data = '€50'; });
+    await previous.waitForElementState('hidden');
+    await badge.waitFor();
+    assert.equal(await store.locator('[data-me-time]').count(), 1);
+    assert.equal(await store.getByRole('button', { name:'€50 Pay in full', exact:true }).count(), 1);
+    await store.screenshot({path:'test-results/payment.png',clip:{x:0,y:0,width:240,height:130}});
   });
 
   await t.test('Amazon Stores keeps split cents and updates the badge when a variant changes', async () => {

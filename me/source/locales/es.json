@@ -109,7 +109,6 @@
   "badTravel": "Revisa los minutos de ida y vuelta y el total de horas mensuales.",
   "breakdown": "Desglose del tiempo de trabajo",
   "close": "Cerrar",
-  "total": "Total {time} · días de trabajo al mes: {days}",
   "commuting": "Trayectos",
   "annual": "Un año",
   "ofBalance": "Del saldo disponible",

@@ -66,6 +66,17 @@ test('skips unrelated numbers, ambiguous ranges and malformed prices', () => {
   }
 });
 
+test('explicit ranges require two increasing prices in the same currency', () => {
+  const range = priceIn('EUR 949,99 bis EUR 1.389,99');
+  assert.equal(range.amount, 949.99);
+  assert.equal(range.upper.amount, 1389.99);
+  assert.equal(range.upper.currency, 'EUR');
+  assert.equal(priceIn('US$10 to US$20').upper.amount, 20);
+  for (const text of ['€50 €90', '€50 bis £90', '€90 bis €50', '€50 bis €50', '€10 bis €50 bis €90', '€10 bis €20/month']) {
+    assert.equal(priceIn(text), null, text);
+  }
+});
+
 test('recurring prices are marked only for explicit monthly intervals', () => {
   for (const text of ['€3/mo', '€10 per month', '10 € / Monat']) assert.equal(priceIn(text).monthly, true);
   assert.equal(priceIn('€90/year').monthly, false);
