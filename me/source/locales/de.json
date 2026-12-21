@@ -109,7 +109,6 @@
   "badTravel": "Prüfe die Pendelzeit und die Gesamtstunden im Monat.",
   "breakdown": "Aufteilung der Arbeitszeit",
   "close": "Schließen",
-  "total": "Insgesamt {time} · Arbeitstage/Monat: {days}",
   "commuting": "Pendelzeit",
   "annual": "Pro Jahr",
   "ofBalance": "Vom Restbudget",

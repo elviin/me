@@ -42,6 +42,17 @@ export function priceIn(text, dollar, hint, { standalone = false, context, defau
     text = text.trimEnd() + ' Kč';
     matches = [...text.matchAll(pattern)];
   }
+  // Only an explicit range with two complete prices can share one badge.
+  // Two adjacent sale and list prices still count as ambiguous.
+  if (matches.length === 2) {
+    const [first, last] = matches;
+    const end = first.index + first[0].length;
+    if (!/^(?:bis|to|à|a|až|إلى|至)$/iu.test(text.slice(end, last.index).trim())) return null;
+    const lower = priceIn(text.slice(0, end), dollar, hint, { standalone: true });
+    const upper = priceIn(text.slice(last.index), dollar, hint, { standalone: true });
+    if (!lower || !upper || lower.currency !== upper.currency || lower.amount >= upper.amount) return null;
+    return { ...lower, upper };
+  }
   if (matches.length !== 1) return null;
   const [whole, prefix, first, last, suffix] = matches[0];
   const mark = (prefix || suffix).toUpperCase();

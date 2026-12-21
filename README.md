@@ -1,6 +1,6 @@
 # ME · Prices in hours of work
 
-ME shows how much work and travel it takes to pay for a purchase. A €60 purchase might cost **1d 2h**. Open the label to see the exact hours and minutes, the work and travel split, the share of your monthly spending money and, for monthly subscriptions, the yearly time commitment.
+ME shows how much work and travel it takes to pay for a purchase. A €60 purchase might cost **1d 2h**. Open the label to see the split between work and commuting and the share of your monthly spending money used by the purchase. Monthly subscriptions also show the yearly time commitment.
 
 <table>
   <tr>
@@ -92,7 +92,7 @@ The generated Xcode project is local build output. Edit the shared extension in 
 
 For example, €3,000 take-home pay less €2,000 fixed costs leaves €1,000. With 160 work hours and ten 30-minute round trips, €60 represents 6% of 165 hours. That’s 9h 36m working and 18m traveling. Over 20 workdays, a typical day takes 8h 15m including travel. ME rounds the 9h 54m total to **1d 2h** on the badge. If fixed costs consume all take-home pay, ME suppresses estimates.
 
-Larger estimates use workdays, work months and years of 12 work months. Set **Workdays per month** independently of **Commute days**. Older profiles default to 20 workdays or the number of commute days, whichever is higher. Legacy EUR profiles keep their assumption of 20 round trips. Settings carry over when the browser preserves the same extension identity and local storage.
+Larger estimates use workdays, work months and years of 12 work months. The total, work and commute estimates use the same average workday and round independently, so the displayed parts may not add up exactly. Set **Workdays per month** independently of **Commute days**. Older profiles default to 20 workdays or the number of commute days, whichever is higher. Legacy EUR profiles keep their assumption of 20 round trips. Settings carry over when the browser preserves the same extension identity and local storage.
 
 ## Currencies and detection
 
@@ -102,7 +102,9 @@ After a failed request, ME retries on the next use after an hour. It accepts a c
 
 For prices such as **19 998,-** without a currency symbol, ME uses CZK when the shop declares CZK in its price metadata or when the site uses a `.cz` domain and provides no currency. Explicit currency symbols and codes take precedence over the domain.
 
-ME recognizes currency codes, common symbols and some structured price markup. Choose the meaning of a bare dollar sign or skip it. ME can combine nearby price fragments, including a separate currency symbol, a decimal separator and superscript cents. It checks a small group of formatting elements and keeps links and table cells separate. It skips plain numbers, multiple prices in one text node and many ambiguous formats. Complex layouts, images, embedded frames and closed shadow trees can be missed. For prices inside links or buttons the label stays passive to preserve the original action. Use the popup calculator for these cases.
+ME recognizes currency codes, common symbols and some structured price markup. Choose the meaning of a bare dollar sign or skip it. ME can combine nearby price fragments, including a separate currency symbol, a decimal separator and superscript cents. It also reads some animated digits and prices inside open web components. For an explicit range such as **EUR 949,99 bis EUR 1.389,99**, one badge shows both estimates.
+
+ME keeps links and table cells separate. It skips plain numbers and ambiguous combinations of prices. Complex layouts, images, embedded frames and closed shadow trees can be missed. For prices inside links or buttons the label stays passive to preserve the original action. Use the popup calculator for these cases.
 
 ## Website access
 

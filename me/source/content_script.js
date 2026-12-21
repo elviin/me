@@ -3,7 +3,7 @@ import { setLanguage } from './i18n.js';
 import './toolbar.js';
 import { estimate } from './model.js';
 import { priceIn, parseAmount } from './prices.js';
-import { insideScope, priceScope, splitPrice } from './price-parts.js';
+import { insideScope, priceScope, rollingText, splitPrice } from './price-parts.js';
 import { conceal, fitLabels, resetLayout } from './placement.js';
 
 const excluded = 'script,style,noscript,textarea,input,select,template,code,pre,svg,canvas,[hidden],[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-me-time],.aok-offscreen';
@@ -12,6 +12,8 @@ const excluded = 'script,style,noscript,textarea,input,select,template,code,pre,
 const storePrice = 'span[class*="Price__price__"]';
 const structured = '[itemprop="price"],.a-price,' + storePrice;
 const labels = new Map();
+const shadowRoots = new Set();
+const rollingRoots = new Set();
 let configuration;
 let generation = 0;
 let chartStyle;
@@ -58,14 +60,52 @@ function visualCopy(row, price) {
   const visual = row?.previousElementSibling;
   if (!visual || visual.matches('a,button') || visual.querySelector('a,button,input')) return;
   if (!visual.matches('[aria-hidden="true"]') && !visual.querySelector('[aria-hidden="true"]')) return;
-  const copy = priceIn(visual.textContent, configuration.plan.dollar, price.currency, { standalone: true });
+  const text = visual.textContent.replace(/\s+/g, ' ').replace(/ ?([.,]) ?/g, '$1');
+  const copy = priceIn(text, configuration.plan.dollar, price.currency, { standalone: true });
   if (copy?.amount === price.amount) return visual;
 }
 
-function annotate(node) {
-  const parent = node.parentElement;
+// A visible payment option can be aria-hidden while supplying the adjacent
+// input's accessible name. Keep the badge outside both the name and hit area.
+function labelledButton(label, parent) {
+  if (!label.id) return;
+  const input = label.previousElementSibling;
+  if (!input?.matches('input[type="submit"],input[type="button"]') ||
+      !input.getAttribute('aria-labelledby')?.split(/\s+/).includes(label.id)) return;
+  if (!parent.getClientRects().length) return;
+  return label.closest('.a-button') || label.closest('.a-button-inner') || label;
+}
+
+// Some stores exclude the visible amount from the accessibility tree.
+// A crossed-out amount can share a price wrapper with a discount percentage.
+// Parse only the amount and anchor outside the wrapper to avoid the strike.
+function visiblePrice(el, wrapper) {
+  if (el !== wrapper && !el.matches('del,s')) return false;
+  if (!wrapper.matches('[itemprop="price"],[class*="price" i],[data-testid*="price" i]') ||
+      el.childElementCount || !el.getClientRects().length) return false;
+  const css = getComputedStyle(el);
+  if (css.visibility !== 'visible' || css.opacity === '0') return false;
+  if (wrapper !== el && getComputedStyle(wrapper).opacity === '0') return false;
+  const text = el.textContent.trim();
+  if (!priceIn(text, configuration.plan.dollar, undefined, { standalone: true })) return false;
+  // Prefer a matching accessible sibling that the regular scan will annotate.
+  return ![wrapper.previousElementSibling, wrapper.nextElementSibling].some(sibling =>
+    sibling && !sibling.matches('[aria-hidden="true"],[hidden]') && sibling.textContent.trim() === text);
+}
+
+// Element.closest stops at a shadow boundary. A price can still be inside a
+// link or an excluded control in the component's enclosing document.
+function within(element, selector) {
+  for (let el = element; el; el = el.getRootNode().host) {
+    if (el.closest(selector)) return true;
+  }
+  return false;
+}
+
+function annotate(node, rolled) {
+  const parent = rolled ? node : node.parentElement;
   if (!parent || !node.isConnected || parent.closest(excluded)) return;
-  const group = parent.closest(structured);
+  const group = rolled ? node : parent.closest(structured);
   if (labels.has(group || node)) return;
   // Amazon hides visual price fragments from screen readers. Use the complete
   // price as a unit and keep our label outside hidden or clipped wrappers.
@@ -73,19 +113,27 @@ function annotate(node) {
   const swatch = amazon && group.closest('.image-swatch-button-with-slots');
   if (swatch && !group.matches('.apex-pricetopay-value')) return;
   const basis = amazon && group.closest('.basisPrice');
-  const wrapper = swatch || (basis && (basis.closest('.apex-basisprice-feature') || basis));
+  let wrapper = swatch || (basis && (basis.closest('.apex-basisprice-feature') || basis));
   const container = wrapper ? wrapper.parentElement : amazon ? group : parent;
-  if (container.closest('[aria-hidden="true"]')) return;
+  const hidden = container?.closest('[aria-hidden="true"]');
+  let payment;
+  if (hidden) {
+    payment = labelledButton(hidden, parent);
+    if (payment) wrapper = payment;
+    else if (visiblePrice(parent, hidden)) wrapper = hidden;
+    else return;
+    if (wrapper.parentElement?.closest('[aria-hidden="true"]')) return;
+  }
   const hint = parent.closest('[itemprop="offers"]')?.querySelector('[itemprop="priceCurrency"]')?.content;
   const split = !group && splitPrice(node, configuration.plan.dollar, hint, defaultCurrency);
   const source = split?.source || group || node;
   if (labels.has(source)) return;
   const text = amazon
     ? group.querySelector('.a-offscreen')?.textContent.trim() || group.querySelector('[aria-hidden="true"]')?.textContent || group.textContent
-    : source.textContent;
+    : rolled ?? source.textContent;
   const replace = configuration.appearance?.replace === true;
   const context = replace && !group && !split ? {} : null;
-  let price = split?.price || priceIn(text, configuration.plan.dollar, hint, { context, defaultCurrency });
+  let price = split?.price || priceIn(text, configuration.plan.dollar, hint, { context, defaultCurrency, standalone: !!rolled });
   if (!price && hint && group?.matches('[itemprop="price"]')) {
     price = { currency: hint, amount: parseAmount(text, hint) };
   }
@@ -96,12 +144,12 @@ function annotate(node) {
   // Keep the badge inside the same card or link, after all price fragments.
   let anchor = wrapper || row || (split ? source.lastChild : source);
   if (anchor !== source && anchor.nextSibling?.hasAttribute?.('data-me-time')) return;
-  const interactive = !swatch && !parent.closest('button,a,[role="button"],[role="radio"],label,summary');
+  const interactive = !swatch && !payment && !within(parent, 'button,a,[role="button"],[role="radio"],label,summary');
   const host = badge(price, value, configuration.plan, interactive, configuration.appearance, context);
   if (split && !row) host.setAttribute('data-me-split', '');
   if (swatch) host.setAttribute('data-me-compact', '');
   if (group?.matches(storePrice + '[class*="Price__strikethrough__"]')) host.setAttribute('data-me-compact', 'reference');
-  if (row) host.setAttribute('data-me-compact', 'row');
+  if (row || payment) host.setAttribute('data-me-compact', 'row');
   fitChart(host, parent);
   let restore;
   if (replace) {
@@ -121,17 +169,40 @@ function annotate(node) {
 
 function scan(root) {
   if (root.nodeType === Node.TEXT_NODE) return annotate(root);
-  if (root.nodeType !== Node.ELEMENT_NODE || root.closest(excluded)) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    if (/\d/.test(walker.currentNode.data)) annotate(walker.currentNode);
-  }
+  if (!(root instanceof ShadowRoot) && (root.nodeType !== Node.ELEMENT_NODE || root.closest(excluded))) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  do {
+    const node = walker.currentNode;
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (/\d/.test(node.data)) annotate(node);
+    } else if (node.shadowRoot && !within(node, excluded + ',[aria-hidden="true"]')) {
+      shadowRoots.add(node.shadowRoot);
+      scan(node.shadowRoot);
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const rolled = rollingText(node);
+      if (rolled !== null) {
+        rollingRoots.add(node);
+        if (rolled) annotate(node, rolled);
+      }
+    }
+  } while (walker.nextNode());
 }
 
 function observe() {
-  observer.observe(document.body, {
+  const options = {
     childList: true, subtree: true, characterData: true, attributeFilter: ['aria-hidden', 'hidden'],
-  });
+  };
+  observer.observe(document.body, options);
+  // Subtree observation doesn't cross shadow boundaries.
+  for (const root of shadowRoots) {
+    if (root.isConnected) observer.observe(root, options);
+    else shadowRoots.delete(root);
+  }
+  // Only watch inline styles inside known digit stacks.
+  for (const root of rollingRoots) {
+    if (root.isConnected) observer.observe(root, { subtree: true, attributeFilter: ['style'] });
+    else rollingRoots.delete(root);
+  }
 }
 
 const observer = new MutationObserver(records => {
@@ -140,8 +211,20 @@ const observer = new MutationObserver(records => {
   for (const record of records) {
     if (record.type === 'childList' &&
         [...record.addedNodes, ...record.removedNodes].every(node => node.hasAttribute?.('data-me-time'))) continue;
+    if (record.target instanceof ShadowRoot) {
+      for (const added of record.addedNodes) changed.add(added);
+      continue;
+    }
     const element = record.type === 'characterData' ? record.target.parentElement : record.target;
     if (!element) continue;
+    if (rollingRoots.size) {
+      const column = element.closest('[aria-hidden="true"]');
+      const root = column?.parentElement;
+      if (rollingRoots.has(root)) {
+        changed.add(root);
+        continue;
+      }
+    }
     const group = element.closest(structured);
     const scope = group || priceScope(element, labels);
     if (scope) {
@@ -176,6 +259,8 @@ const observer = new MutationObserver(records => {
 async function refresh() {
   const current = ++generation;
   observer.disconnect();
+  shadowRoots.clear();
+  rollingRoots.clear();
   resetLayout();
   for (const { host, restore } of labels.values()) {
     host.remove();

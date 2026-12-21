@@ -109,7 +109,6 @@
   "badTravel": "Vérifiez la durée de l’aller-retour et le total mensuel des heures.",
   "breakdown": "Détail du temps de travail",
   "close": "Fermer",
-  "total": "Total {time} · jours travaillés par mois : {days}",
   "commuting": "Trajets",
   "annual": "Sur un an",
   "ofBalance": "Du budget disponible",
