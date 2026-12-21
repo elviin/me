@@ -1,5 +1,6 @@
 import { badge } from './badge.js';
 import { setLanguage } from './i18n.js';
+import { isProjectPage } from './sites.js';
 import './toolbar.js';
 import { estimate } from './model.js';
 import { priceIn, parseAmount } from './prices.js';
@@ -16,6 +17,7 @@ const shadowRoots = new Set();
 const rollingRoots = new Set();
 let configuration;
 let generation = 0;
+let projectPage;
 let chartStyle;
 let defaultCurrency;
 
@@ -267,6 +269,9 @@ async function refresh() {
     restore?.();
   }
   labels.clear();
+  configuration = undefined;
+  projectPage = isProjectPage(location);
+  if (projectPage) return;
   const result = await chrome.runtime.sendMessage('configuration').catch(() => null);
   if (!result || current !== generation || !document.body) return;
   configuration = result;
@@ -279,9 +284,21 @@ async function refresh() {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message === 'hostname') respond(location.hostname);
+  if (message === 'hostname') respond(isProjectPage(location) ? null : location.hostname);
   if (message === 'refresh') refresh();
 });
+
+// GitHub can change repositories without loading a new document. Keep the
+// navigation listener alive on excluded pages so leaving one restores ME.
+function checkRepository() {
+  if (isProjectPage(location) !== projectPage) refresh();
+}
+if (window.navigation) {
+  window.navigation.addEventListener('currententrychange', checkRepository);
+} else {
+  window.addEventListener('popstate', checkRepository);
+  document.addEventListener('turbo:load', checkRepository);
+}
 window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 window.addEventListener('resize', () => { resetLayout(); fitLabels(labels); });
 refresh();
