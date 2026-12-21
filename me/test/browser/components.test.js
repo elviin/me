@@ -22,6 +22,66 @@ async function openShop(t, body, currency = 'EUR') {
   return { page, worker, url };
 }
 
+test('Infina calculator follows its parent site and updates split monthly payments', async t => {
+  const { page, worker } = await openShop(t, '<!doctype html>');
+  const calculator = 'https://embed.profin.at/kreditvergleich/infina-immobilienkredit/vergleichen_compact.html';
+  const infina = 'https://www.infina.at/immobilienkredit-rechner/';
+  const fixture = body => route => route.fulfill({ contentType:'text/html; charset=utf-8', body });
+  await page.route(calculator, fixture(`<!doctype html>
+    <h4>Ihr Wohnkredit in Höhe von <span class="text-color data-kreditsumme">250.000 €</span> mit 35 Jahren Laufzeit</h4>
+    <div><span class="text-center"><span class="data-monatsrate"></span>&nbsp;€</span></div>
+    <p>1.106,44</p><p><span>3,625</span>%</p>`));
+  await page.route(infina, fixture(`<!doctype html><iframe width="600" height="500" src="${calculator}"></iframe>`));
+  await page.goto(infina);
+  const frame = page.frame({ url:calculator });
+  const total = frame.locator('.data-kreditsumme [data-me-time]');
+  const payment = frame.locator('.text-center [data-me-time]');
+  await total.waitFor();
+  assert.equal(await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active:true, currentWindow:true });
+    return chrome.tabs.sendMessage(tab.id, 'hostname');
+  }), 'www.infina.at');
+  const session = await page.context().newCDPSession(frame);
+  const checkAmount = async (label, amount, monthly = false) => {
+    await label.click();
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    const names = nodes.map(n => n.name?.value);
+    assert.ok(names.includes(amount), amount);
+    assert.equal(names.includes('One year'), monthly);
+    await page.keyboard.press('Escape');
+  };
+  await checkAmount(total, '€250,000.00');
+  const rate = frame.locator('.data-monatsrate');
+  await rate.evaluate(el => { el.textContent = '1.106,44'; });
+  await checkAmount(payment, '€1,106.44', true);
+  await rate.evaluate(el => { el.firstChild.data = '999,50'; });
+  await checkAmount(payment, '€999.50', true);
+  await session.detach();
+  assert.equal(await frame.locator('[data-me-time]').count(), 2);
+  const update = settings => worker.evaluate(data => chrome.storage.local.set(data), settings);
+  for (const host of ['www.infina.at', 'embed.profin.at']) {
+    await update({ paused:[host] });
+    await payment.waitFor({state:'detached'});
+    await update({ paused:[] });
+    await payment.waitFor();
+  }
+  await update({ siteMode:'only', allowed:['embed.profin.at'] });
+  await total.waitFor({state:'detached'});
+  await update({ allowed:['www.infina.at'], appearance:{replace:true} });
+  await frame.locator('.text-center [data-me-replace]').waitFor();
+  assert.equal(await rate.isVisible(), false);
+  await update({ enabled:false });
+  await rate.waitFor();
+  assert.equal(await frame.locator('.text-center').innerText(), '999,50\u00a0€');
+
+  // The same calculator embedded on another site must remain untouched.
+  await update({ enabled:true, siteMode:'all' });
+  await page.route('https://other.example/', fixture(`<!doctype html><iframe src="${calculator}"></iframe><p>€90</p>`));
+  await page.goto('https://other.example/');
+  await page.locator('p [data-me-time]').waitFor();
+  assert.equal(await page.frameLocator('iframe').locator('[data-me-time]').count(), 0);
+});
+
 const retail = '<div data-testid="ofc-pricing-item-v1-retail-price" aria-hidden="true" class="ofc-pricing-item-v1-retail-price ofc-pricing-item-v1-retail-price--discounted"><!---->19,99 €</div>';
 
 test('a crossed-out list price gets a separate badge outside the discount and strike markup', async t => {

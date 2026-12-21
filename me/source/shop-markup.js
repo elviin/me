@@ -40,5 +40,6 @@ export function shopMarkup(parent, group) {
   if (group?.matches(storePrice + '[class*="Price__strikethrough__"]')) return { mode:compact.reference };
   if (parent.matches('.box24SavingInfo .slogan .price')) return { mode:compact.saving };
   if (parent.matches('.box24Bar > .box24Label')) return { mode:compact.bar };
+  if (parent.matches('.data-monatsrate')) return { monthly:true, mode:compact.row };
   return {};
 }

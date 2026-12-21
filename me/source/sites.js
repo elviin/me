@@ -31,10 +31,11 @@ export function hostname(input) {
   }
 }
 
-export function siteEnabled(sites, host) {
+export function siteEnabled(sites, host, embeddedHost) {
   const name = hostname(host);
   if (!name) return false;
-  return sites.siteMode === 'only' ? (sites.allowed ?? []).includes(name) : !(sites.paused ?? []).includes(name);
+  if (sites.siteMode === 'only') return (sites.allowed ?? []).includes(name);
+  return !sites.paused?.includes(name) && !(embeddedHost && sites.paused?.includes(embeddedHost));
 }
 
 export async function setSiteEnabled(host, enabled, storage = chrome.storage.local) {

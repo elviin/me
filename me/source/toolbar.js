@@ -4,7 +4,7 @@ import { isProjectPage } from './sites.js';
 // from extension views and tabs without sending page content.
 const theme = matchMedia('(prefers-color-scheme: dark)');
 function syncToolbar() {
-  if (!chrome.runtime.id || isProjectPage(location)) return;
+  if (window !== window.top || !chrome.runtime.id || isProjectPage(location)) return;
   chrome.runtime.sendMessage({ type: 'toolbar', dark: theme.matches }).catch(() => {});
 }
 theme.addEventListener('change', syncToolbar);

@@ -34,10 +34,10 @@ export function appleKeychain(send = native, locked = false) {
 }
 
 export function profileStore(storage, drivers) {
-  async function load(hostname) {
+  async function load(hostname, embeddedHost) {
     const data = await storage.get(keys);
     const prefs = readPreferences(data);
-    if (hostname && (!prefs.enabled || !siteEnabled(data, hostname))) return null;
+    if (hostname && (!prefs.enabled || !siteEnabled(data, hostname, embeddedHost))) return null;
     const { vault, ...profile } = prefs.profile ?? {};
     const driver = vault?.driver ?? 'local';
     let plan;
