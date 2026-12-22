@@ -27,6 +27,8 @@
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 body, p { margin:0 }
+.access-note { margin-block:8px 24px; max-width:76ch }
+.access-note a { color:var(--accent); text-underline-offset:3px }
 header, .row, .sample, .toggle { display:flex; align-items:center; gap:10px }
 header { font-size:22px; font-weight:800; letter-spacing:-1px }
 header span { font-size:14px; font-weight:500; color:var(--muted); letter-spacing:0 }

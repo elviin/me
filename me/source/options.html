@@ -24,6 +24,7 @@
     </div>
     <h1 data-i18n="heading">What does an hour buy?</h1>
     <p data-i18n="subheading">Use a typical month. ME includes your round trips to work and sets aside fixed costs.</p>
+    <p class="note access-note"><span data-i18n="pageAccess">ME checks site addresses and reads page text locally to show estimates. Visible badges can reveal your spending rate.</span> <a id="policy" href="https://elviin.github.io/me/privacy/" target="_blank" rel="noopener noreferrer" data-i18n="policy">Privacy policy</a></p>
     <div id="unavailable" hidden>
       <p role="alert" data-i18n="unavailable">Your saved budget could not be opened. Check your Keychain access and try again. Your settings have been preserved.</p>
       <button id="retry" type="button" data-i18n="retry">Retry access</button>
@@ -70,8 +71,10 @@
           <label data-i18n="storage">Store take-home pay and fixed costs
             <select name="storage">
               <option value="local" data-i18n="local">Standard · Browser storage</option>
+              <!-- native -->
               <option value="keychain" data-i18n="keychain">Secure · Apple Keychain</option>
               <option value="private" data-i18n="private">Private · Require authentication</option>
+              <!-- end native -->
             </select>
           </label>
           <p class="note" id="storageNote"></p>

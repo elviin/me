@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 
-test('unpacked extension from first run through a dynamic checkout', { timeout: 60000 }, async t => {
+// The full multi-tab scenario shares one timeout across all its subtests.
+test('unpacked extension from first run through a dynamic checkout', { timeout: process.env.CI ? 240000 : 60000 }, async t => {
   const path = resolve('distribution');
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
@@ -54,6 +55,8 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
   await store.goto('https://shop.example/');
   const count = total => store.waitForFunction(n => document.querySelectorAll('[data-me-time]').length === n, total);
   await count(0);
+  // Avoid Chromium throttling the settings controls in a background tab.
+  await settings.bringToFront();
   await settings.locator('[name=income]').fill('3000');
   await settings.locator('[name=costs]').fill('3000');
   await settings.locator('#issue').waitFor();
@@ -388,6 +391,7 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
   await count(3);
   await store.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<p>€32</p>'); });
   await count(4);
+  await store.bringToFront();
   await popup.reload();
   await popup.locator('#rates').getByText(/ECB reference/).waitFor();
   await popup.locator('#currency').selectOption('USD');

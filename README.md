@@ -29,7 +29,15 @@ Enter a price or choose an example. Drag the padding, corner radius and opacity 
 
 The playground uses a sample budget and fixed exchange rates. It never reads or changes your extension settings. To use it offline, open [ME-playground.html](docs/ME-playground.html) on GitHub, click **Download raw file**, then open the downloaded file in your browser.
 
+## Chrome Web Store
+
+The first store build is being prepared for free, unlisted testing. There is no official install link here yet. The candidate uses browser-local storage only. You can try the [playground](https://elviin.github.io/me/) now or install the manual preview below.
+
+Read the [privacy policy](https://elviin.github.io/me/privacy/) or [test an installed 0.2.0 build](https://elviin.github.io/me/review/). The sample shop has no built-in scanner. The older manual preview may skip it.
+
 ## Install on desktop Chrome or Edge
+
+### Manual installation from GitHub Releases
 
 **[Download ME v0.1.0 for Chrome and Edge (ZIP)](https://github.com/elviin/me/releases/download/v0.1.0/ME-extension.zip)**
 
@@ -85,7 +93,7 @@ Follow the [desktop installation steps](#install-on-desktop-chrome-or-edge) star
 
 This is a Manifest V3 development build. Chrome for Android [doesn’t support installing extensions](https://support.google.com/chrome_webstore/answer/1698338?hl=en).
 
-For official distribution, see the [Chrome, Edge and Safari release plan](me/RELEASE.md). The plan covers registration, review materials and the remaining work for a native macOS Safari app.
+For the Chrome upload ZIP, run `npm run package:chrome` from `me/` with Python 3 available. This separate output goes to `me/release/`. See the [release guide](me/RELEASE.md) and [Chrome submission checklist](store/chrome/release-checklist.md). Safari needs its own native app and cannot install either desktop ZIP.
 
 ### Safari on iPhone and iPad
 
@@ -142,7 +150,9 @@ Restrict website access in the browser for finer control. An in-app pause stops 
 
 ME stores your settings, site lists and exchange rates in the local browser profile. By default this includes take-home pay and fixed costs. There is no account, analytics or browser sync. The rate request uses a fixed public URL without cookies, a referrer, your budget, prices or shopping URLs. As with other web requests the rate service can see your IP address.
 
-Under **Store take-home pay and fixed costs**, choose a mode and save.
+The Chrome Web Store candidate supports Standard only. It never imports Apple Keychain amounts. If a protected record is present, use the original installation to manage it. Separate extension IDs have separate storage.
+
+In development builds with native support, choose a mode under **Store take-home pay and fixed costs** and save.
 
 - **Standard** stores amounts locally in the browser profile. Masking protects the screen only.
 - **Secure** stores amounts in Apple Keychain. ME reads them automatically to calculate the rate.
@@ -183,7 +193,7 @@ npm run test:browser
 
 The Node suite covers budget math, workday formatting, legacy preferences, parsing, currency conversion, offline behavior, site rules and vault migration. Playwright loads the built extension into a fresh Chromium profile with a simulated store and a fixed exchange rate. It checks setup, a narrow screen, dynamic prices, site and global switches, checkout inputs, Amazon prices, CHECK24 bars and narrow shopping cards. Screenshots go to `me/test-results/`.
 
-An optional [GitHub Actions workflow](me/test/extension.yml.example) runs both suites on Ubuntu. To enable it, copy the template to `.github/workflows/extension.yml` at the repository root.
+The [GitHub Actions workflow](.github/workflows/extension.yml) runs `npm run check:release`, including both suites and tests of the extracted Chrome ZIP. See [Contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 The shared catalogs in `me/source/locales` supply interface text, manifest translations and the localized iOS resources. Preserve placeholders such as `{amount}` and the plural categories for each language. Tests check catalog completeness, language changes, right-to-left layout and listings that become visible after a dialog closes.
 
