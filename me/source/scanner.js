@@ -3,7 +3,7 @@ import { setLanguage } from './i18n.js';
 import { estimate } from './model.js';
 import { priceIn, parseAmount } from './prices.js';
 import { insideScope, priceScope, rollingText, splitPrice } from './price-parts.js';
-import { ignoredMarkup, labelledButton, pageCurrency, shopMarkup, structured } from './shop-markup.js';
+import { ignoredMarkup, labelledButton, pageCurrency, shopMarkup, structured, watchStrikethrough } from './shop-markup.js';
 import { compact, conceal, fitLabels, resetLayout, setCompact } from './placement.js';
 
 const excluded = 'script,style,noscript,textarea,input,select,template,code,pre,svg,canvas,[hidden],[contenteditable]:not([contenteditable="false"]),[role="textbox"],[data-me-time],' + ignoredMarkup;
@@ -43,14 +43,14 @@ function visualCopy(row, price) {
 
 // Some stores exclude the visible amount from the accessibility tree.
 // A crossed-out amount can share a price wrapper with a discount percentage.
-// Parse only the amount and anchor outside the wrapper to avoid the strike.
+// Parse only the amount and anchor outside the hidden wrapper.
 const priceMarker = '[itemprop="price"],[class*="price" i],[data-testid*="price" i]';
 function visiblePrice(el, wrapper) {
   // A promotion can group a standalone price with coupon instructions.
   // Never treat an entire hidden page or carousel as a price wrapper.
   const promotion = wrapper.matches('[class*="discount" i]') && el.matches(priceMarker) &&
     (el.parentElement === wrapper || el.parentElement?.parentElement === wrapper);
-  if (!promotion && (!wrapper.matches(priceMarker) || (el !== wrapper && !el.matches('del,s')))) return false;
+  if (!promotion && (!wrapper.matches(priceMarker) || (el !== wrapper && !el.matches('del,s,strike')))) return false;
   if (el.childElementCount || !el.getClientRects().length) return false;
   const css = getComputedStyle(el);
   if (css.visibility !== 'visible' || css.opacity === '0') return false;
@@ -76,6 +76,13 @@ function priceLanguage(element) {
     const owner = el.closest('[lang]');
     if (owner) return owner.getAttribute('lang');
   }
+}
+
+// A clipped variant button can own two passive badges. Keep the button as
+// their stable anchor even when the shop replaces either price independently.
+function insertionPoint(anchor, swatchSlot) {
+  const next = anchor.nextSibling;
+  return swatchSlot === 'former' && next?.dataset?.meSwatch === 'current' ? next : anchor;
 }
 
 function annotate(node, rolled) {
@@ -114,25 +121,29 @@ function annotate(node, rolled) {
   const row = !wrapper && clippedPriceRow(source);
   // Keep the badge inside the same card or link, after all price fragments.
   let anchor = wrapper || row || (split ? source.lastChild : source);
-  if (anchor !== source && anchor.nextSibling?.hasAttribute?.('data-me-time')) return;
+  const next = insertionPoint(anchor, markup.swatchSlot).nextSibling;
+  if (anchor !== source && next?.hasAttribute?.('data-me-time') &&
+      !(markup.swatchSlot === 'current' && next.dataset.meSwatch === 'former')) return;
   const interactive = !markup.passive && !payment && !within(parent, 'button,a,[role="button"],[role="radio"],label,summary');
-  const host = badge(price, value, configuration.plan, interactive, configuration.appearance, context);
+  const { host, setFormer } = badge(price, value, configuration.plan, interactive, configuration.appearance, context);
+  if (markup.swatchSlot) host.dataset.meSwatch = markup.swatchSlot;
   if (split && !row) host.setAttribute('data-me-split', '');
   setCompact(host, row || payment ? compact.row : markup.mode, parent);
-  let restore;
+  const visual = visualCopy(row, price);
+  const stopWatching = watchStrikethrough(markup.visible || visual || parent, setFormer);
+  let restore = stopWatching;
   if (replace) {
     const inside = split || group?.matches('a,button,[role="button"]');
-    const visual = visualCopy(row, price);
     const showCopy = visual && conceal(visual, false);
     const showPrice = conceal(source, inside, split?.prefix);
-    restore = () => { showPrice(); showCopy?.(); };
+    restore = () => { stopWatching(); showPrice(); showCopy?.(); };
     if (!wrapper && !row) {
       if (inside) anchor = source.lastChild;
       else if (source.nodeType === Node.TEXT_NODE) anchor = source.parentElement;
     }
   }
   labels.set(source, { host, anchor, restore });
-  anchor.after(host);
+  insertionPoint(anchor, markup.swatchSlot).after(host);
 }
 
 function scan(root) {
@@ -158,7 +169,7 @@ function scan(root) {
 
 function observe() {
   const options = {
-    childList: true, subtree: true, characterData: true, attributeFilter: ['aria-hidden', 'hidden'],
+    childList: true, subtree: true, characterData: true, attributeFilter: ['aria-hidden', 'hidden', 'data-a-strike'],
   };
   observer.observe(document.body, options);
   // Subtree observation doesn't cross shadow boundaries.
@@ -209,9 +220,10 @@ const observer = new MutationObserver(records => {
   observer.disconnect();
   let resized = false;
   for (const [source, { host, anchor, restore }] of labels) {
-    if (changed.has(source) || !source.isConnected || host.previousSibling !== anchor || insideScope(source, scopes)) {
+    const misplaced = host.previousSibling !== insertionPoint(anchor, host.dataset.meSwatch);
+    if (changed.has(source) || !source.isConnected || misplaced || insideScope(source, scopes)) {
       host.remove();
-      restore?.();
+      restore();
       resized = true;
       labels.delete(source);
       if (source.isConnected) changed.add(source);
@@ -231,7 +243,7 @@ export function clearBadges() {
   resetLayout();
   for (const { host, restore } of labels.values()) {
     host.remove();
-    restore?.();
+    restore();
   }
   labels.clear();
   configuration = undefined;

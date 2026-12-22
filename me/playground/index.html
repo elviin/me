@@ -243,6 +243,7 @@ summary { cursor:pointer }
       <label>Font size<select name="size"></select></label>
     </div>
     <label class="range"><span class="flex">Badge padding<output></output></span><input type="range" min="0" value="100" name="padding"></label>
+    <label class="range"><span class="flex">Corner radius<output></output></span><input type="range" min="0" value="9" name="radius"></label>
     <label class="switch">Show ME icon<input name="icon" type="checkbox" role="switch" checked></label>
     <label class="switch">Replace original price<input name="replacePrice" type="checkbox" role="switch"></label>
     <hr>
@@ -289,7 +290,7 @@ const examples = [
     ['Amazon · split cents','€1,189.90','en','<span class="a-price"><span class="a-offscreen" hidden>€1,189.90</span><span aria-hidden="true">€1,189<sup>90</sup></span></span>'],
     ['eBay · price range','EUR 949,99 bis EUR 1.389,99','de'],
     ['Idealo · offer','199,00 € inkl. Versand','de'],
-    ['OTTO · sale','19,99 €','de','<div class="retail-price" aria-hidden="true">19,99 €</div>'],
+    ['OTTO · sale','19,99 €','de','<div><del>22,95 €</del></div><div style="margin-top:6px"><span class="retail-price" aria-hidden="true">19,99 €</span></div>'],
     ['Sreality · property','5 490 000 Kč','cs']
   ],
   [
@@ -369,7 +370,7 @@ function updateLabels(event) {
     button.setAttribute('aria-pressed', button.value === controls.color.value);
   }
   for (const slider of form.querySelectorAll('input[type=range]')) {
-    const label = slider.name === 'balance' ? slider.value : slider.value + (slider.name === 'commute' ? ' min' : '%');
+    const label = slider.value + ({balance:'', commute:' min', radius:' px'}[slider.name] ?? '%');
     slider.closest('label').querySelector('output').value = label;
     slider.setAttribute('aria-valuetext',label);
   }

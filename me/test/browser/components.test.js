@@ -84,6 +84,103 @@ test('Infina calculator follows its parent site and updates split monthly paymen
 
 const retail = '<div data-testid="ofc-pricing-item-v1-retail-price" aria-hidden="true" class="ofc-pricing-item-v1-retail-price ofc-pricing-item-v1-retail-price--discounted"><!---->19,99 €</div>';
 
+// Inspect the rendered values inside the closed badge roots, including passive
+// link badges. Only the text should carry a line, never the chip or its icon.
+async function strikeStates(session) {
+  const { documents, strings } = await session.send('DOMSnapshot.captureSnapshot', {
+    computedStyles:['text-decoration-line'],
+  });
+  const { layout, nodes } = documents[0];
+  const chips = new Set();
+  const states = [];
+  for (const [i, node] of layout.nodeIndex.entries()) {
+    const line = strings[layout.styles[i][0]];
+    if (nodes.attributes[node].some(index => strings[index] === 'chip')) {
+      chips.add(node);
+      assert.equal(line, 'none');
+    } else if (chips.has(nodes.parentIndex[node]) && strings[nodes.nodeName[node]] === 'SPAN') {
+      states.push(line === 'line-through');
+    }
+  }
+  return states;
+}
+
+test('only former price values are struck, even after a style or badge mode change', async t => {
+  const { page, worker } = await openShop(t, `<!doctype html>
+    <style>.was { text-decoration:underline line-through }</style>
+    <p><s>€120</s> <strong>€90</strong></p>
+    <p><a href="#item" class="was"><span>79,</span><sup>99</sup><span> €</span></a></p>
+    <p><span class="a-price" data-a-strike="true"><span class="a-offscreen">€80</span><span aria-hidden="true">€80</span></span></p>
+    <p><span class="Price__price__abc Price__strikethrough__xyz">€70</span></p>
+    <p><span style="text-decoration:underline">€60</span></p>`);
+  const session = await page.context().newCDPSession(page);
+  await page.locator('[data-me-time]').nth(5).waitFor();
+  assert.deepEqual(await strikeStates(session), [true, false, true, true, true, false]);
+  await page.locator('a').evaluate(el => el.classList.remove('was'));
+  await page.locator('strong').evaluate(el => { el.style.textDecoration = 'line-through'; });
+  await page.locator('.a-price').evaluate(el => el.setAttribute('data-a-strike', 'false'));
+  const expected = [true, true, false, false, true, false];
+  assert.deepEqual(await strikeStates(session), expected);
+  await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true, mode:'share' } }));
+  await page.locator('[data-me-replace]').nth(5).waitFor();
+  assert.deepEqual(await strikeStates(session), expected);
+  await session.detach();
+});
+
+test('Amazon variant buttons keep current and former badges outside the clipped control', async t => {
+  const { page, worker } = await openShop(t, `<!doctype html>
+    <style>.image-swatch-button-with-slots { display:block; width:75px; height:115px; overflow:hidden }
+      .a-offscreen,.aok-offscreen { position:absolute; clip-path:inset(100%) }</style>
+    <div style="width:80px">
+      <button class="image-swatch-button-with-slots">
+        <span class="a-button-inner"><span class="a-button-text" aria-hidden="true">
+          <span class="swatch-text"><span class="dimension-slot-info show-image-slots">
+            <span class="aok-offscreen">€70.28 with 65 percent savings</span>
+            <span class="a-price a-text-price apex-pricetopay-value">
+              <span class="a-offscreen"></span><span aria-hidden="true">€70.28</span>
+            </span>
+            <span class="apex-basisprice-feature">
+              <span class="a-price a-text-price apex-basisprice-value" data-a-strike="true">
+                <span class="a-offscreen">€199.00</span><span aria-hidden="true">€199.00</span>
+              </span>
+            </span>
+            <span class="a-price">€10</span>
+          </span></span>
+        </span></span>
+      </button>
+    </div>`);
+  const session = await page.context().newCDPSession(page);
+  const control = page.locator('button');
+  const current = page.locator('button + [data-me-swatch="current"]');
+  const former = page.locator('[data-me-swatch="current"] + [data-me-swatch="former"]');
+  const basis = page.locator('.apex-basisprice-value');
+  async function checkPair() {
+    await former.waitFor();
+    assert.equal(await page.locator('[data-me-time]').count(), 2);
+    assert.equal(await control.locator('[data-me-time]').count(), 0);
+    assert.deepEqual(await strikeStates(session), [false, true]);
+    const box = await control.boundingBox();
+    const first = await current.boundingBox();
+    assert.ok(first.y >= box.y + box.height);
+    assert.ok((await former.boundingBox()).y >= first.y + first.height);
+  }
+  await checkPair();
+  await control.evaluate(el => el.addEventListener('click', () => el.dataset.selected = 'yes'));
+  await control.click();
+  assert.equal(await control.getAttribute('data-selected'), 'yes');
+  await page.locator('.apex-pricetopay-value [aria-hidden]').evaluate(el => { el.textContent = '€80'; });
+  await checkPair();
+  await basis.evaluate(el => el.setAttribute('data-a-strike', 'false'));
+  await former.waitFor({state:'detached'});
+  assert.equal(await page.locator('[data-me-time]').count(), 1);
+  await basis.evaluate(el => el.setAttribute('data-a-strike', 'true'));
+  await checkPair();
+  await worker.evaluate(() => chrome.storage.local.set({ appearance:{ replace:true, mode:'share' } }));
+  await page.locator('[data-me-replace]').nth(1).waitFor();
+  await checkPair();
+  await session.detach();
+});
+
 test('a crossed-out list price gets a separate badge outside the discount and strike markup', async t => {
   const { page, worker } = await openShop(t, `<!doctype html>
     <price-panel><template shadowrootmode="open">
@@ -100,6 +197,7 @@ test('a crossed-out list price gets a separate badge outside the discount and st
   assert.equal(await page.locator('[data-me-time]').count(), 2);
   assert.equal(await page.locator('[aria-hidden=true] [data-me-time]').count(), 0);
   const session = await page.context().newCDPSession(page);
+  assert.deepEqual(await strikeStates(session), [true, false]);
   const times = async () => (await session.send('Accessibility.getFullAXTree')).nodes
     .map(n => n.name?.value).filter(name => name?.endsWith(' in work and travel. Show breakdown'));
   assert.deepEqual(await times(), [

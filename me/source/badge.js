@@ -14,11 +14,12 @@ sheet.replaceSync(`
   button { cursor:pointer; }
   button:focus-visible { outline:2px solid #14846c; outline-offset:2px; }
   .chip { display:inline-flex; align-items:center; gap:4px; vertical-align:middle; white-space:nowrap;
-    --me-mint:#def6eb; background:var(--me-mint); padding:var(--me-pad-y) var(--me-pad-x); border-radius:9px; }
+    --me-mint:#def6eb; background:var(--me-mint); padding:var(--me-pad-y) var(--me-pad-x); }
   button.chip:hover,button.chip:focus-visible { --me-mint:#c7efdf; }
   .chip::before { content:''; width:14px; height:14px; flex:none;
     background:currentColor; mask:url(${JSON.stringify(wordmark)}) center / contain no-repeat; }
   .chip[data-hide-icon]::before { content:none; }
+  .chip > .former { text-decoration:line-through; }
   :host([data-me-compact]) { display:block; margin:3px 0; text-align:center; }
   :host([data-me-compact]) .chip { font-size:11px; padding:min(2px, var(--me-pad-y)) min(4px, var(--me-pad-x)); white-space:normal; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }
   :host([data-me-compact]:not([data-me-compact="${compact.row}"])) .chip::before { display:none; }
@@ -121,7 +122,14 @@ export function badge(price, value, plan, interactive, appearance, context) {
   const summary = range(value, v => badgeText(v.minutes, plan, appearance?.mode, price.monthly && !context?.after));
   const share = appearance?.mode === 'share';
   const canExpand = interactive && Boolean(host.showPopover);
-  const chip = element(canExpand ? 'button' : 'span', summary);
+  const chip = document.createElement(canExpand ? 'button' : 'span');
+  const label = element('span', summary);
+  chip.append(label);
+  function setFormer(former) {
+    label.classList.toggle('former', former);
+    if (former) chip.setAttribute('aria-description', t('formerPrice'));
+    else chip.removeAttribute('aria-description');
+  }
   chip.lang = locale;
   chip.dir = direction;
   chip.className = 'chip';
@@ -139,7 +147,7 @@ export function badge(price, value, plan, interactive, appearance, context) {
     chip.title = (share ? shareText + ' · ' : '') +
       interval(t('workCommute', { time })) +
       (value.date ? ' · ' + rateLabel(value.date) : '');
-    return host;
+    return { host, setFormer };
   }
   chip.type = 'button';
   const description = shareText || t('workTravel', { time });
@@ -162,5 +170,5 @@ export function badge(price, value, plan, interactive, appearance, context) {
     panel.style.margin = '0';
     panel.querySelector('button').focus({ preventScroll: true });
   };
-  return host;
+  return { host, setFormer };
 }

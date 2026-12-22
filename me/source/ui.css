@@ -90,7 +90,7 @@ strong { display:block; font-size:clamp(34px,5vw,48px); line-height:1.2; margin:
 #commuteTime { color:var(--accent) }
 .example { border-top:1px solid var(--summary-line); padding-top:19px; margin-top:22px }
 .sample { flex-wrap:wrap; margin-top:10px; font-size:24px; font-weight:630 }
-.time-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; line-height:1.45; border-radius:9px; padding:var(--me-pad-y, 3px) var(--me-pad-x, 8px); --me-mint:#def6eb; background:var(--me-mint); color:#13594c }
+.time-badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; line-height:1.45; padding:var(--me-pad-y, 3px) var(--me-pad-x, 8px); --me-mint:#def6eb; background:var(--me-mint); color:#13594c }
 .time-badge::before { content:''; width:14px; height:14px; flex:none; background:currentColor; mask:url(wordmark.svg) center / contain no-repeat }
 .time-badge[data-hide-icon]::before { content:none }
 @media (prefers-color-scheme:dark) {

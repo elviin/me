@@ -25,7 +25,7 @@ Select a screenshot to view it at full size.
 
 **[Open the live price playground →](https://elviin.github.io/me/)**
 
-Enter a price or choose an example. Drag the padding and opacity sliders to see the badge change, or try the same amount in seven languages. Click a badge to see the calculation.
+Enter a price or choose an example. Drag the padding, corner radius and opacity sliders to see the badge change, or try the same amount in seven languages. Click a badge to see the calculation.
 
 The playground uses a sample budget and fixed exchange rates. It never reads or changes your extension settings. To use it offline, open [ME-playground.html](docs/ME-playground.html) on GitHub, click **Download raw file**, then open the downloaded file in your browser.
 
@@ -55,6 +55,8 @@ The eye button beside each amount lets you show or hide it independently. Reveal
 
 Under **Price badge**, choose **Work time** (the default) or **% of balance**. With €1,000 available after fixed costs, a €50 purchase shows **5%**. The badge shows one value at a time. Open the breakdown to see both.
 
+When a shop crosses out a former price, ME crosses out its time or percentage too. This also works when you replace prices with badges. The breakdown stays readable.
+
 ME normally keeps the shop’s price visible and can put the badge on a second line in narrow cards. Turn on **Replace original price** to hide recognized amounts and show only the badge. This changes the display while ME is active. The shop still has the original price. Switch off replacement or pause ME to restore it.
 
 Choose a font, size and background colour. Turn off **Show app icon** for a text-only badge in either mode. **Auto** uses 12 px text and smaller type in tight spaces. Choose a fixed size from 10 to 18 px for more control.
@@ -62,6 +64,8 @@ Choose a font, size and background colour. Turn off **Show app icon** for a text
 **Background opacity** ranges from 0% (transparent) to 100% (solid). The text and ME icon stay fully visible. **Text color** defaults to Auto, which follows the system theme for Mint and picks light or dark text for other backgrounds. Choose **Custom** to set your own colour for the text and icon. With a transparent background, check the contrast on the sites you use.
 
 Drag **Badge padding** to change the space around the text and icon. The preview updates as you drag. At 100% the badge has its original spacing. At 0% there’s no extra padding, and 200% doubles it. ME limits padding in tight spaces to keep badges from getting clipped.
+
+Use **Corner radius** to adjust the badge from square corners (0 px) to a pill shape (20 px). The default is 9 px. Changing the radius leaves the badge size and padding unchanged.
 
 The example uses a fixed value so you can preview the style while keeping your finances hidden. Save to apply it to open shopping tabs.
 
