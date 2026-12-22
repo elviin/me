@@ -1,0 +1,32 @@
+name: Unsupported shopping page
+description: Report a missed price, incorrect estimate or misplaced badge
+title: "[Price] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Use fictional examples. Never share income, fixed costs, account pages, private links, session parameters, order IDs or unredacted screenshots.
+  - type: input
+    id: site
+    attributes:
+      label: Public shop domain or product path
+      description: Remove query strings and tracking codes. A domain alone is fine.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, version, ME version, page language and currency
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened and what did you expect?
+      description: Include the displayed price format and whether it changes after loading. Check site permissions and the ME site switch.
+    validations:
+      required: true
+  - type: textarea
+    id: markup
+    attributes:
+      label: Optional minimal HTML or cropped screenshot
+      description: Include only the price element. Replace amounts with invented values and remove identifying attributes, links and surrounding content.

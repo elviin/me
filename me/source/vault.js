@@ -36,12 +36,15 @@ export function appleKeychain(send = native, locked = false) {
 export function profileStore(storage, drivers) {
   async function load(hostname, embeddedHost) {
     const data = await storage.get(keys);
+    if (import.meta.localOnly && data.profile?.vault) throw Error('Unsupported storage');
     const prefs = readPreferences(data);
     if (hostname && (!prefs.enabled || !siteEnabled(data, hostname, embeddedHost))) return null;
     const { vault, ...profile } = prefs.profile ?? {};
     const driver = vault?.driver ?? 'local';
     let plan;
-    if (driver === 'private') {
+    if (import.meta.localOnly) {
+      plan = budget(profile);
+    } else if (driver === 'private') {
       // Opening settings, the toolbar or a shop never requests the amounts.
       delete profile.income;
       delete profile.costs;
@@ -88,6 +91,10 @@ export function profileStore(storage, drivers) {
     if (!plan) throw Error('Invalid profile');
     const { profile: previous, language } = await current(revision);
     const old = previous?.vault;
+    if (import.meta.localOnly) {
+      if (old || profile.vault || driver !== 'local') throw Error('Unsupported storage');
+      return commit(profile, appearance, crypto.randomUUID(), revision);
+    }
     // A storage downgrade must be authenticated even if settings are open.
     if (old?.driver === 'private' && driver !== 'private') await unlock(revision);
     const { income, costs, ...record } = profile;
@@ -107,8 +114,7 @@ export function profileStore(storage, drivers) {
         const check = await target.read(next, language);
         if (check.income !== income || check.costs !== costs) throw Error('Vault verification failed');
       }
-      await current(revision);
-      await storage.set({ profile: record, settings: [], appearance, revision: next });
+      await commit(record, appearance, next, revision);
     } catch (error) {
       if (target) await target.remove(next, language).catch(() => {});
       throw error;
@@ -120,9 +126,17 @@ export function profileStore(storage, drivers) {
     }
     return { revision: next, cleanupFailed };
   }
+  async function commit(profile, appearance, next, revision) {
+    const data = await current(revision);
+    if (import.meta.localOnly && data.profile?.vault) throw Error('Unsupported storage');
+    await storage.set({ profile, settings: [], appearance, revision: next });
+    return { revision: next };
+  }
+  if (import.meta.localOnly) return { load, save };
   return { load, save, unlock, saveAppearance };
 }
 
 export function profiles() {
-  return profileStore(chrome.storage.local, { keychain: appleKeychain(), private: appleKeychain(native, true) });
+  const drivers = import.meta.localOnly ? {} : { keychain: appleKeychain(), private: appleKeychain(native, true) };
+  return profileStore(chrome.storage.local, drivers);
 }

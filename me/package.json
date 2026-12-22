@@ -6,6 +6,10 @@
   "scripts": {
     "install:keychain": "node scripts/install-keychain.js",
     "build": "node scripts/build.js",
+    "build:chrome": "node scripts/build.js --chrome",
+    "package:chrome": "npm run build:chrome && python3 scripts/package.py",
+    "check:release": "npm run package:chrome && npm test && npm run test:browser && node --test test/release/*.test.js",
+    "assets:chrome": "npm run package:chrome && node scripts/store-assets.js",
     "playground": "node scripts/playground.js",
     "playground:serve": "node scripts/playground.js --serve",
     "build:ios": "npm run build && node scripts/ios.js",

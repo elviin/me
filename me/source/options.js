@@ -1,4 +1,4 @@
-import { locale, percentage, t, unit } from './i18n.js';
+import { language as activeLanguage, locale, percentage, t, unit } from './i18n.js';
 import { dollars, budget, validate, duration, badgeText, money, estimate, workdaysFor } from './model.js';
 import { fillCurrency, initLanguage, localize } from './ui.js';
 import { badgeStyle, setupBadgeControls, styleBadge } from './appearance.js';
@@ -19,7 +19,7 @@ let generation = 0;
 let expires = 0;
 
 async function requestKeychain() {
-  if (!safari && !await chrome.permissions.request({ permissions: ['nativeMessaging'] })) {
+  if (!import.meta.localOnly && !safari && !await chrome.permissions.request({ permissions: ['nativeMessaging'] })) {
     throw Error('Native messaging permission declined');
   }
 }
@@ -114,16 +114,20 @@ function render() {
   for (const field of form.querySelectorAll('.fields input, .fields select')) field.disabled = locked;
   for (const field of [fields.income, fields.costs]) field.placeholder = locked ? '••••••' : '';
   submit.textContent = locked ? t('saveBadge') : t('save');
-  const storage = fields.storage.value;
-  const helper = !safari && storage !== 'local';
-  const notes = {
-    local: t('localNote'),
-    keychain: t('keychainNote'),
-    private: t('privateNote'),
-  };
-  get('storageNote').textContent = notes[storage] + (helper && !isPrivate
-    ? ' ' + t('helper') : '');
-  get('install').hidden = !helper || isPrivate;
+  if (import.meta.localOnly) {
+    get('storageNote').textContent = t('localNote');
+  } else {
+    const storage = fields.storage.value;
+    const helper = !safari && storage !== 'local';
+    const notes = {
+      local: t('localNote'),
+      keychain: t('keychainNote'),
+      private: t('privateNote'),
+    };
+    get('storageNote').textContent = notes[storage] + (helper && !isPrivate
+      ? ' ' + t('helper') : '');
+    get('install').hidden = !helper || isPrivate;
+  }
   fields.customColor.hidden = fields.badgeColor.value !== 'custom';
   fields.customTextColor.hidden = fields.badgeTextColor.value !== 'custom';
   const appearance = readAppearance();
@@ -162,10 +166,12 @@ function render() {
 async function setup() {
   setupBadgeControls(fields.badgeFont, fields.badgeSize, fields.badgeOpacity, fields.badgePadding, fields.badgeRadius);
   await initLanguage();
+  get('policy').hash = activeLanguage;
   showSites();
   get('language').onchange = async event => {
     const language = event.target.value;
     localize(language);
+    get('policy').hash = activeLanguage;
     get('status').textContent = get('siteIssue').textContent = '';
     if (!form.hidden) {
       fillCurrency(fields.currency, fields.currency.value);
@@ -179,8 +185,9 @@ async function setup() {
   };
   saved = await store.load();
   const { profile, appearance, driver } = saved;
+  if (import.meta.localOnly) fields.storage.closest('label').hidden = true;
   fields.storage.value = driver;
-  if (!safari) {
+  if (!import.meta.localOnly && !safari) {
     const { os } = await chrome.runtime.getPlatformInfo();
     for (const option of fields.storage.options) option.disabled = option.value !== 'local' && os !== 'mac';
     get('install').textContent = 'npm run install:keychain -- ' + chrome.runtime.id + ' ' + (/Edg\//.test(navigator.userAgent) ? 'edge' : 'chrome');
@@ -215,14 +222,14 @@ async function setup() {
   for (const button of revealButtons) {
     button.append(get('eye').content.cloneNode(true));
     button.addEventListener('click', () => {
-      if (locked) return unlock(button);
+      if (!import.meta.localOnly && locked) return unlock(button);
       if (expires && Date.now() >= expires) return hideAmounts();
       setVisibility(button, !button.parentElement.classList.contains('revealed'));
       if (!expires) startTimer();
       render();
     });
   }
-  get('unlock').onclick = () => locked ? unlock() : hideAmounts();
+  if (!import.meta.localOnly) get('unlock').onclick = () => locked ? unlock() : hideAmounts();
   hideAmounts();
   form.hidden = false;
   document.addEventListener('visibilitychange', () => {
@@ -259,7 +266,7 @@ async function setup() {
     for (const eye of revealButtons) eye.disabled = true;
     get('status').textContent = '';
     try {
-      if (!appearanceOnly && (driver !== 'local' || saved.driver === 'private')) await requestKeychain();
+      if (!import.meta.localOnly && !appearanceOnly && (driver !== 'local' || saved.driver === 'private')) await requestKeychain();
       const result = await navigator.locks.request('me-profile', async () => {
         const result = appearanceOnly
           ? await store.saveAppearance(appearance, revision)
@@ -296,6 +303,10 @@ async function setup() {
 }
 setup().catch(() => {
   get('unavailable').hidden = false;
+  if (import.meta.localOnly) {
+    get('retry').hidden = true;
+    return;
+  }
   get('retry').onclick = async () => {
     try { await requestKeychain(); location.reload(); }
     catch { get('retry').textContent = t('denied'); }

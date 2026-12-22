@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design objects · ME sample shop</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing:border-box }
+body { margin:auto; max-width:1376px; padding:0 6vw; color:#232823; background:#fffefa; font:17px/1.5 system-ui,sans-serif }
+header,nav,footer,.line { display:flex; align-items:center; justify-content:space-between; gap:1.4rem; flex-wrap:wrap }
+header { padding:24px 0; border-bottom:1px solid #d6d9d4 }
+.brand { display:flex; gap:12px; align-items:center; font-size:23px; font-weight:750; letter-spacing:-.9px }
+.brand i { width:27px; height:27px; background:repeating-linear-gradient(90deg,#304f42 0 6px,transparent 6px 10px); transform:skew(-22deg) }
+nav { font-size:16px; font-weight:560 }
+a { color:inherit; text-underline-offset:5px }
+nav a { text-decoration:none }
+a:hover,nav a[aria-current] { text-decoration:underline; text-decoration-thickness:2px }
+main { margin:42px 0 60px }
+h1,h2,p { margin:0 }
+h1 { font:normal clamp(40px,5vw,68px)/1.12 Georgia,serif; letter-spacing:-.045em }
+h2 { font-size:23px; font-weight:620; letter-spacing:-.8px; margin-top:17px }
+p,footer { color:#60635c }
+small { font:600 13px/1.5 system-ui; text-transform:uppercase; letter-spacing:.12em; color:#626960 }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; margin-top:30px }
+.photo { display:grid; place-items:center; border-radius:18px; aspect-ratio:1.14; position:relative }
+.photo svg { display:block; width:90%; height:auto; filter:drop-shadow(3px 15px 10px #352a1c24) }
+.lamp { background:linear-gradient(135deg,#fff1dc,#ead6c1) }
+.sound { background:linear-gradient(135deg,#e1e9e9,#c8d6dd) }
+.clock { background:linear-gradient(135deg,#e6ebd9,#ced7c1) }
+.price { font-size:26px; font-weight:630; margin-top:10px; font-variant-numeric:tabular-nums }
+del { display:block; font-size:21px; color:#646860; font-weight:450 }
+main:has(.sale) { margin-bottom:25px }
+.sale { color:#a03c18 }
+.detail { display:grid; grid-template-columns:1.12fr 1fr; gap:7%; align-items:start; margin-top:56px }
+.detail .photo { aspect-ratio:1 }
+.detail h1 { margin:20px 0 14px }
+.detail .price { font-size:32px; border-bottom:1px solid #d6d9d4; padding-bottom:22px; margin:24px 0 }
+button { font:inherit; font-weight:600; padding:13px 22px; border-radius:10px; background:#244237; border:none; color:white; cursor:pointer }
+button:hover { background:#385b4e }
+footer { border-top:1px solid #d6d9d4; padding:20px 0; font-size:15px }
+.samples { padding:24px 0 48px; display:flex; align-items:center; flex-wrap:wrap; gap:18px }
+.samples .price { margin:0 }
+@media(max-width:850px) {
+  .grid,.detail { grid-template-columns:1fr; gap:34px }
+  .photo { max-width:540px }
+  main { margin-top:28px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Design objects</div>
+  <nav><a href="?view=collection">Collection</a><a href="?view=product">Product</a><a href="?view=sale">Sale</a></nav>
+  <small>ME sample shop</small>
+</header>
+<!-- Original illustrations. Prices below are ordinary HTML. Only an installed extension can annotate them. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="ceramic">
+    <stop stop-color="#8f301b"/><stop offset=".18" stop-color="#d55129"/><stop offset=".36" stop-color="#ff9453"/>
+    <stop offset=".6" stop-color="#f46937"/><stop offset="1" stop-color="#a42e1a"/>
+  </linearGradient>
+  <radialGradient id="shade" cx=".28" cy=".2" r=".85">
+    <stop stop-color="#ffb57d"/><stop offset=".45" stop-color="#ff8048"/><stop offset=".91" stop-color="#db4520"/><stop offset="1" stop-color="#b83d21"/>
+  </radialGradient>
+  <linearGradient id="metal">
+    <stop stop-color="#373e43"/><stop offset=".23" stop-color="#a4a8ae"/><stop offset=".38" stop-color="#e1e6e9"/>
+    <stop offset=".65" stop-color="#939ca3"/><stop offset="1" stop-color="#495158"/>
+  </linearGradient>
+  <linearGradient id="leather" x2="1" y2=".6">
+    <stop stop-color="#5a6165"/><stop offset=".4" stop-color="#252b32"/><stop offset=".8" stop-color="#10181b"/><stop offset="1" stop-color="#33383c"/>
+  </linearGradient>
+  <linearGradient id="rim" x2=".8" y2="1">
+    <stop stop-color="#a5a988"/><stop offset=".42" stop-color="#616b50"/><stop offset=".85" stop-color="#343c2c"/><stop offset="1" stop-color="#5a6545"/>
+  </linearGradient>
+  <symbol id="lamp" viewBox="0 0 360 300">
+    <ellipse cx="180" cy="266" rx="70" ry="7" fill="#61390f" opacity=".17"/>
+    <path d="M156 105H204L237 254Q240 269 180 269T123 254Z" fill="url(#ceramic)"/>
+    <path d="M152 137H208L216 169Q185 158 146 166Z" fill="#601702" opacity=".35"/>
+    <path d="M63 139A117 112 0 0 1 297 139Z" fill="url(#shade)"/>
+    <path d="M63 139Q180 152 297 139" fill="#96331a"/>
+    <path d="M63 138H297" stroke="#fe9461" stroke-width="2"/>
+    <ellipse cx="180" cy="208" rx="6" ry="7" fill="#62210e"/><circle cx="181" cy="207" r="5" fill="#ffe5ab"/>
+  </symbol>
+  <g id="earcup">
+    <rect x="66" y="126" width="30" height="95" rx="14" fill="url(#metal)"/>
+    <rect x="81" y="140" width="58" height="125" rx="28" fill="url(#leather)" stroke="#414549" stroke-width="2"/>
+    <rect x="66" y="143" width="44" height="119" rx="22" fill="url(#metal)"/>
+    <rect x="59" y="147" width="40" height="111" rx="20" fill="url(#leather)"/>
+    <path d="M64 198V170Q65 151 81 151" stroke="#b6bbc3" stroke-width="2" fill="none" opacity=".55"/>
+    <rect x="74" y="194" width="5" height="20" rx="2" fill="#0b1013"/>
+  </g>
+  <symbol id="sound" viewBox="0 0 360 300">
+    <path d="M70 168C42 -18 318 -18 290 168" fill="none" stroke="url(#metal)" stroke-width="12"/>
+    <path d="M68 131C73 -3 287 -3 292 131" fill="none" stroke="url(#leather)" stroke-width="28"/>
+    <path d="M60 116C81 -8 279 -8 300 116" fill="none" stroke="#929da2" stroke-width="2" opacity=".65"/>
+    <use href="#earcup" transform="rotate(-16 80 165)"/>
+    <use href="#earcup" transform="translate(360 0) scale(-1 1) rotate(-16 80 165)"/>
+  </symbol>
+  <symbol id="clock" viewBox="0 0 360 300">
+    <rect x="97" y="231" width="166" height="39" rx="14" fill="url(#rim)"/>
+    <circle cx="180" cy="146" r="117" fill="url(#rim)"/>
+    <circle cx="180" cy="146" r="103" fill="#fcf5e4" stroke="#414936" stroke-width="3"/>
+    <circle cx="180" cy="146" r="89" stroke="#374434" stroke-width="11" stroke-dasharray="3 43.6" fill="none"/>
+    <path d="M135 118L180 146L240 106" stroke="#242c22" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <path d="M170 112L203 222" stroke="#f46126" stroke-width="3"/>
+    <circle cx="180" cy="146" r="8" fill="#ea5d25"/>
+  </symbol>
+</defs>
+</svg>
+<main></main>
+<footer><span>Sample products for testing the installed extension. No checkout.</span><a href="../privacy/">Privacy policy</a></footer>
+<section class="samples" aria-label="Test price changes">
+  <button type="button" id="change">Change price</button>
+  <span class="price" id="dynamic">€50.00</span>
+  <p>Currency check</p><span class="price" id="foreign">US$50.00</span>
+</section>
+<script>
+const products = [
+  ['lamp','Dome lamp','Terracotta · dimmable',50,75],
+  ['sound','Studio headphones','Graphite · wireless',125,180],
+  ['clock','Arc desk clock','Olive · silent movement',35,60],
+];
+const view = new URLSearchParams(location.search).get('view');
+const detail = view === 'product';
+const sale = view === 'sale';
+document.querySelectorAll('nav a')[detail ? 1 : sale ? 2 : 0].setAttribute('aria-current','page');
+const photo = id => `<div class="photo ${id}"><svg viewBox="0 0 360 300" aria-hidden="true"><use href="#${id}"/></svg></div>`;
+const price = amount => '€' + amount.toFixed(2);
+const main = document.querySelector('main');
+if (detail) {
+  const [id, name, description, amount] = products[1];
+  main.className = 'detail';
+  main.innerHTML = `${photo(id)}<div><small>Audio &nbsp; / &nbsp; Over-ear</small><h1>${name}</h1>
+    <p>${description}</p><div class="price">${price(amount)}</div>
+    <p>Soft ear cushions and an adjustable headband for long listening sessions.</p></div>`;
+} else {
+  main.innerHTML = `<div class="line"><h1>${sale ? 'Seasonal sale' : 'Everyday essentials'}</h1><small>Home &amp; audio &nbsp; / &nbsp; 03 items</small></div>
+    <div class="grid">${products.map(([id,name,description,amount,former]) =>
+      `<article>${photo(id)}<h2>${name}</h2><p>${description}</p>
+        <div class="price ${sale ? 'sale' : ''}"><span>${price(amount)}</span>${sale ? '<del>' + price(former) + '</del>' : ''}</div>
+      </article>`).join('')}</div>`;
+}
+const dynamic = document.getElementById('dynamic');
+document.getElementById('change').onclick = () => {
+  dynamic.textContent = dynamic.textContent.startsWith('€50') ? '€100.00' : '€50.00';
+};
+</script>
+</body>
+</html>
