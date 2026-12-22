@@ -9,7 +9,7 @@ controls.hidden = false;
 document.querySelector('#connected').hidden = true;
 document.querySelector('#status').textContent = location.protocol === 'file:' ? 'Offline demo' : 'Sample data';
 const fields = controls.elements;
-setupBadgeControls(fields.font, fields.size, fields.opacity, fields.padding);
+setupBadgeControls(fields.font, fields.size, fields.opacity, fields.padding, fields.radius);
 for (const [code, name] of Object.entries(languages)) fields.language.add(new Option(name, code));
 
 function configuration() {
@@ -24,7 +24,7 @@ function configuration() {
       mode:fields.mode.value, showIcon:fields.icon.checked, replace:fields.replacePrice.checked,
       color:fields.color.value, textColor:fields.auto.checked ? 'auto' : fields.ink.value,
       font:fields.font.value, size:fields.size.value, padding:fields.padding.valueAsNumber,
-      opacity:fields.opacity.valueAsNumber,
+      opacity:fields.opacity.valueAsNumber, radius:fields.radius.valueAsNumber,
     },
   };
 }

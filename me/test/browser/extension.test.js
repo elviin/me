@@ -221,6 +221,41 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
     await slider.fill('100');
     await saveMode(workTime);
   });
+  await t.test('corner radius previews immediately and persists on shop badges in both modes', async t => {
+    const slider = settings.getByRole('slider', { name: 'Corner radius' });
+    const demo = settings.locator('#demo');
+    const preview = () => demo.evaluate(el => getComputedStyle(el).borderRadius);
+    const session = await context.newCDPSession(store);
+    t.after(() => session.detach());
+    async function shopRadius() {
+      await count(3);
+      const { documents, strings } = await session.send('DOMSnapshot.captureSnapshot', {
+        computedStyles: ['border-top-left-radius'],
+      });
+      const { layout, nodes } = documents[0];
+      const chip = nodes.attributes.findIndex(attrs => attrs.some(index => strings[index] === 'chip'));
+      return strings[layout.styles[layout.nodeIndex.indexOf(chip)][0]];
+    }
+    assert.equal(await slider.inputValue(), '9');
+    assert.equal(await shopRadius(), '9px');
+    const before = await demo.boundingBox();
+    await slider.fill('0');
+    assert.equal(await preview(), '0px');
+    assert.equal((await demo.boundingBox()).width, before.width);
+    assert.equal(await shopRadius(), '9px');
+    await saveMode(workTime);
+    assert.equal(await shopRadius(), '0px');
+    await settings.reload();
+    await slider.waitFor();
+    assert.equal(await slider.inputValue(), '0');
+    await slider.press('End');
+    assert.equal(await slider.getAttribute('aria-valuetext'), '20 px');
+    assert.equal(await preview(), '20px');
+    await saveMode(share);
+    assert.equal(await shopRadius(), '20px');
+    await slider.fill('9');
+    await saveMode(workTime);
+  });
   await t.test('background opacity and text color persist independently in both badge modes', async t => {
     const opacity = settings.getByRole('slider', { name: 'Background opacity' });
     const text = settings.getByRole('combobox', { name: 'Text color' });

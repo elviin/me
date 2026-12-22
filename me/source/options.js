@@ -92,13 +92,15 @@ function readAppearance() {
     textColor: fields.badgeTextColor.value === 'custom' ? fields.customTextColor.value : 'auto',
     opacity: fields.badgeOpacity.valueAsNumber,
     padding: fields.badgePadding.valueAsNumber,
+    radius: fields.badgeRadius.valueAsNumber,
     font: fields.badgeFont.value,
     size: fields.badgeSize.value,
   };
 }
 
-function showPercent(slider, output) {
-  const label = (slider.valueAsNumber / 100).toLocaleString(locale, { style: 'percent' });
+function showSlider(slider, output, unit) {
+  const label = unit === 'px' ? slider.valueAsNumber.toLocaleString(locale) + ' px'
+    : (slider.valueAsNumber / 100).toLocaleString(locale, { style: 'percent' });
   output.textContent = label;
   slider.setAttribute('aria-valuetext', label);
 }
@@ -125,8 +127,9 @@ function render() {
   fields.customColor.hidden = fields.badgeColor.value !== 'custom';
   fields.customTextColor.hidden = fields.badgeTextColor.value !== 'custom';
   const appearance = readAppearance();
-  showPercent(fields.badgeOpacity, get('opacityValue'));
-  showPercent(fields.badgePadding, get('paddingValue'));
+  showSlider(fields.badgeOpacity, get('opacityValue'), '%');
+  showSlider(fields.badgePadding, get('paddingValue'), '%');
+  showSlider(fields.badgeRadius, get('radiusValue'), 'px');
   get('price').hidden = appearance.replace;
   get('demo').textContent = appearance.mode === 'share' ? percentage(5) : duration(270);
   get('modeNote').hidden = appearance.mode !== 'share';
@@ -157,7 +160,7 @@ function render() {
 }
 
 async function setup() {
-  setupBadgeControls(fields.badgeFont, fields.badgeSize, fields.badgeOpacity, fields.badgePadding);
+  setupBadgeControls(fields.badgeFont, fields.badgeSize, fields.badgeOpacity, fields.badgePadding, fields.badgeRadius);
   await initLanguage();
   showSites();
   get('language').onchange = async event => {
@@ -190,9 +193,10 @@ async function setup() {
     if (!fields.badgeFont.value) fields.badgeFont.value = 'system';
     fields.badgeSize.value = appearance.size;
     if (!fields.badgeSize.value) fields.badgeSize.value = 'auto';
-    const { color, textColor, opacity, padding } = badgeStyle(appearance);
+    const { color, textColor, opacity, padding, radius } = badgeStyle(appearance);
     fields.badgeOpacity.value = opacity;
     fields.badgePadding.value = padding;
+    fields.badgeRadius.value = radius;
     if (textColor) {
       fields.customTextColor.value = textColor;
       fields.badgeTextColor.value = 'custom';

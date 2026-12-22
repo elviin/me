@@ -11,8 +11,9 @@ const fonts = {
 const sizes = ['10', '12', '14', '16', '18'];
 const maxOpacity = 100;
 const maxPadding = 200;
+const maxRadius = 20;
 
-export function setupBadgeControls(font, size, opacity, padding) {
+export function setupBadgeControls(font, size, opacity, padding, radius) {
   for (const [key, css] of Object.entries(fonts)) {
     const translated = key === 'system' || key === 'mono';
     const option = new Option(translated ? messages.en[key] : css.split(',')[0], key);
@@ -25,6 +26,7 @@ export function setupBadgeControls(font, size, opacity, padding) {
   for (const px of sizes) size.add(new Option(px + ' px', px));
   opacity.max = maxOpacity;
   padding.max = maxPadding;
+  radius.max = maxRadius;
 }
 
 function foreground(hex) {
@@ -36,23 +38,25 @@ function foreground(hex) {
 }
 
 export function badgeStyle(appearance) {
-  const { color, textColor, opacity, padding } = appearance ?? {};
+  const { color, textColor, opacity, padding, radius } = appearance ?? {};
   const valid = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-  const percent = (value, max) => Number.isInteger(value) && value >= 0 && value <= max ? value : 100;
+  const bounded = (value, max, fallback) => Number.isInteger(value) && value >= 0 && value <= max ? value : fallback;
   return {
     color: valid(color) ? color : '',
     textColor: valid(textColor) ? textColor : '',
-    opacity: percent(opacity, maxOpacity),
-    padding: percent(padding, maxPadding),
+    opacity: bounded(opacity, maxOpacity, 100),
+    padding: bounded(padding, maxPadding, 100),
+    radius: bounded(radius, maxRadius, 9),
   };
 }
 
 export function styleBadge(chip, appearance) {
   const { font, size } = appearance ?? {};
-  const { color, textColor, opacity, padding } = badgeStyle(appearance);
+  const { color, textColor, opacity, padding, radius } = badgeStyle(appearance);
   chip.toggleAttribute('data-hide-icon', appearance?.showIcon === false);
   chip.style.setProperty('--me-pad-x', 8 * padding / 100 + 'px');
   chip.style.setProperty('--me-pad-y', 3 * padding / 100 + 'px');
+  chip.style.borderRadius = radius + 'px';
   chip.style.backgroundColor = opacity === 100 ? color
     : `color-mix(in srgb, ${color || 'var(--me-mint)'} ${opacity}%, transparent)`;
   chip.style.color = textColor || (color ? foreground(color) : '');

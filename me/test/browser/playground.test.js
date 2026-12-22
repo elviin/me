@@ -44,6 +44,9 @@ test('standalone playground runs offline with editable prices and live style cha
     assert.equal(await page.locator('#rows [data-me-time]').count(), 7);
   }
   await page.locator('[name=padding]').fill('200');
+  const radius = page.locator('[name=radius]');
+  await radius.fill('0');
+  assert.equal(await radius.getAttribute('aria-valuetext'), '0 px');
   assert.equal((await badge.boundingBox()).width, original.width + 16);
   await page.locator('[name=mode][value=share]').check();
   await page.getByRole('button', {name:'Narrow card'}).click();
@@ -64,12 +67,13 @@ test('standalone playground runs offline with editable prices and live style cha
   await session.detach();
   await page.keyboard.press('Escape');
   await page.locator('#reset').click();
+  assert.equal(await radius.inputValue(), '9');
   assert.equal(await page.locator('#priceInput').inputValue(), '€249.00');
   assert.equal((await badge.boundingBox()).width, original.width);
   await page.locator('#theme').click();
   await page.setViewportSize({width:320,height:740});
   await page.getByText('Shop layouts',{exact:true}).click();
-  await page.locator('#rows [data-me-time]').nth(6).waitFor();
+  await page.locator('#rows [data-me-time]').nth(7).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.screenshot({path:'test-results/playground-phone.png',fullPage:true});
   await page.getByText('Edge cases',{exact:true}).click();
