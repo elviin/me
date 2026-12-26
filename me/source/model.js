@@ -52,16 +52,30 @@ export function readPreferences(data) {
   return { profile, enabled: data.enabled ?? data.global?.enabled ?? true, paused: data.paused ?? [] };
 }
 
-export function estimate(price, plan, snapshot) {
+// A page or calculator keeps one estimator until its budget or quotes change.
+export function createEstimator(plan, snapshot) {
+  const factors = new Map();
+  return price => estimate(price, plan, snapshot, factors);
+}
+
+export function estimate(price, plan, snapshot, factors) {
   if (!plan || !Number.isFinite(price.amount) || price.amount <= 0) return null;
   const foreign = price.currency !== plan.currency;
-  const rate = foreign ? snapshot?.rates[plan.currency] / snapshot?.rates[price.currency] : 1;
-  const amount = price.amount * rate;
+  let amount = price.amount;
+  if (foreign) {
+    if (!snapshot) return null;
+    let rate = factors?.get(price.currency);
+    if (rate === undefined) {
+      rate = snapshot.rates[plan.currency] / snapshot.rates[price.currency];
+      factors?.set(price.currency, rate);
+    }
+    amount *= rate;
+  }
   const minutes = amount * 60 / plan.hourly;
   if (!Number.isFinite(minutes) || minutes <= 0 || minutes > Number.MAX_SAFE_INTEGER) return null;
   const value = { amount, minutes, date: foreign ? snapshot.date : null };
   if (price.upper) {
-    value.upper = estimate(price.upper, plan, snapshot);
+    value.upper = estimate(price.upper, plan, snapshot, factors);
     if (!value.upper) return null;
   }
   return value;

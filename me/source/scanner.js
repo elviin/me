@@ -1,6 +1,7 @@
 import { badge } from './badge.js';
 import { setLanguage } from './i18n.js';
-import { estimate } from './model.js';
+import { createEstimator } from './model.js';
+import { sameRates } from './rates.js';
 import { priceIn, parseAmount } from './prices.js';
 import { insideScope, priceScope, rollingText, splitPrice } from './price-parts.js';
 import { ignoredMarkup, labelledButton, pageCurrency, shopMarkup, structured, watchStrikethrough } from './shop-markup.js';
@@ -85,6 +86,19 @@ function insertionPoint(anchor, swatchSlot) {
   return swatchSlot === 'former' && next?.dataset?.meSwatch === 'current' ? next : anchor;
 }
 
+// Start one lookup on the first foreign price, including dynamically added
+// prices. A settings change or a newer broadcast supersedes the pending reply.
+function waitForRates(node) {
+  const current = configuration;
+  if (!current.waiting) {
+    current.waiting = new Set();
+    current.requestRates().catch(() => null).then(snapshot => {
+      if (current === configuration && current.waiting) updateRates(snapshot);
+    });
+  }
+  current.waiting.add(node);
+}
+
 function annotate(node, rolled) {
   const parent = rolled ? node : node.parentElement;
   if (!parent || !node.isConnected || parent.closest(excluded)) return;
@@ -116,7 +130,12 @@ function annotate(node, rolled) {
   }
   if (!price) return;
   if (markup.monthly) price.monthly = true;
-  const value = estimate(price, configuration.plan, configuration.snapshot);
+  // priceIn only accepts ranges whose endpoints share one currency.
+  if (configuration.requestRates && price.currency !== configuration.plan.currency) {
+    waitForRates(node);
+    return;
+  }
+  const value = configuration.estimate(price);
   if (!value) return;
   const row = !wrapper && clippedPriceRow(source);
   // Keep the badge inside the same card or link, after all price fragments.
@@ -249,9 +268,33 @@ export function clearBadges() {
   configuration = undefined;
 }
 
-export function showBadges(result) {
-  if (!result || !document.body) return;
-  configuration = result;
+export function updateRates(snapshot) {
+  if (!configuration) return;
+  const { waiting, requestRates, plan } = configuration;
+  // Pages that haven't encountered a foreign price need no rate updates.
+  if (requestRates && !waiting) return;
+  if (!waiting) {
+    if (sameRates(configuration.snapshot, snapshot)) return;
+    const updated = { ...configuration, snapshot };
+    clearBadges();
+    showBadges(updated);
+    return;
+  }
+  configuration.waiting = null;
+  configuration.requestRates = null;
+  configuration.snapshot = snapshot;
+  if (!snapshot) return;
+  configuration.estimate = createEstimator(plan, snapshot);
+  // Re-read only deferred nodes. Prices may have changed during the request.
+  observer.disconnect();
+  for (const node of waiting) if (node.isConnected) scan(node);
+  fitLabels(labels);
+  observe();
+}
+
+export function showBadges(result, requestRates) {
+  if (!result?.plan || !document.body) return;
+  configuration = { ...result, requestRates, estimate:createEstimator(result.plan, result.snapshot) };
   setLanguage(result.language);
   defaultCurrency = pageCurrency();
   scan(document.body);

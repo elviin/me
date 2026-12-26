@@ -32,10 +32,11 @@ export function parseRates(rows, now) {
   return Object.keys(rates).length > 1 ? { date, rates } : null;
 }
 
-export async function latestRates(storage, request, now = Date.now()) {
+export async function latestRates(storage, request, now = Date.now(), onCached) {
   const { fx } = await storage.get('fx');
   const cached = parseRates(fx?.rows, now);
   if (now >= fx?.retryAfter || !fx || !Number.isFinite(fx.retryAfter) || fx.retryAfter > now + day) {
+    if (cached) onCached?.(cached);
     try {
       const response = await request(endpoint, {
         credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000),

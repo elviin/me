@@ -1,10 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badgeText, budget, estimate, duration, effort, monthlyShare, readPreferences } from '../source/model.js';
+import { badgeText, budget, createEstimator, estimate, duration, effort, monthlyShare, readPreferences } from '../source/model.js';
 
 const profile = { income: 3000, costs: 2000, hours: 160, trips: 20, minutes: 60, currency: 'EUR', dollar: 'USD' };
 const plan = budget(profile);
 const fx = { date: '2026-03-10', rates: { EUR: 1, USD: 1.25, CZK: 25 } };
+
+test('local prices skip rates and a foreign pair is calculated once per table', () => {
+  let reads = 0;
+  const rates = { EUR:1, get USD() { reads++; return 1.25; } };
+  const convert = createEstimator(plan, { date:fx.date, rates });
+  assert.equal(convert({ amount:10, currency:'EUR' }).amount, 10);
+  assert.equal(reads, 0);
+  for (let amount = 1; amount <= 100; amount++) {
+    const upper = { amount:amount + 1, currency:'USD' };
+    assert.equal(convert({ amount, currency:'USD', upper }).upper.amount, (amount + 1) * 0.8);
+  }
+  assert.equal(reads, 1);
+  const next = createEstimator(plan, { date:fx.date, rates:{ EUR:1, USD:2 } });
+  assert.equal(next({ amount:10, currency:'USD' }).amount, 5);
+});
 
 test('only money left after fixed costs pays for a purchase', () => {
   const value = estimate({ amount: 100, currency: 'EUR' }, plan);
