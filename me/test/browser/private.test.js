@@ -45,6 +45,7 @@ test('Private settings request amounts only after unlock, then clear the form on
   });
   await page.goto(worker.url().replace('background.js', 'popup.html'));
   await page.locator('#controls').waitFor();
+  await page.locator('#currency').selectOption('USD');
   await page.getByText(messages.en.noRates, { exact:true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.calls), ['privateRate']);
   assert.deepEqual(await worker.evaluate(() => self.popupCalls), []);

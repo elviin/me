@@ -1,5 +1,6 @@
 import { t, rateLabel } from './i18n.js';
-import { estimate, duration, effort, money, monthlyShare } from './model.js';
+import { createEstimator, duration, effort, money, monthlyShare } from './model.js';
+import { rateUpdate } from './rates.js';
 import { profiles } from './vault.js';
 import { setSiteEnabled, siteEnabled, siteKeys } from './sites.js';
 import { fillCurrency, initLanguage } from './ui.js';
@@ -27,21 +28,39 @@ async function setup() {
   };
   showSite();
   fillCurrency(get('currency'), plan.currency);
-  let snapshot;
+  let estimate = createEstimator(plan);
+  let state = 'idle';
+  function applyRates(snapshot) {
+    state = 'settled';
+    estimate = createEstimator(plan, snapshot);
+    get('rates').textContent = snapshot ? rateLabel(snapshot.date) : t('noRates');
+    convert();
+  }
+  function requestRates() {
+    state = 'loading';
+    get('rates').textContent = t('checking');
+    // A cached result may be followed by a newer table while the popup is open.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      const update = area === 'local' && changes.fx && rateUpdate(changes.fx);
+      if (update) applyRates(update.snapshot);
+    });
+    chrome.runtime.sendMessage('rates').catch(() => null).then(snapshot => {
+      if (state === 'loading') applyRates(snapshot);
+    });
+  }
   function convert() {
     const price = { amount: get('amount').valueAsNumber, currency: get('currency').value };
-    const value = estimate(price, plan, snapshot);
+    const foreign = price.currency !== plan.currency;
+    get('rates').hidden = !foreign;
+    if (foreign && state === 'idle') requestRates();
+    const value = estimate(price);
     get('time').textContent = value ? effort(value.minutes, plan) : '—';
     const exact = value && value.minutes >= plan.total / plan.workdays ? duration(value.minutes) + ' · ' : '';
     get('details').textContent = value
       ? exact + money(value.amount, plan.currency) + ' · ' + t('shareValue', { share: monthlyShare(value.minutes, plan) })
-      : price.amount > 0 ? t('noRate') : t('positive');
+      : foreign && state === 'loading' ? '' : price.amount > 0 ? t('noRate') : t('positive');
   }
   get('amount').oninput = get('currency').onchange = convert;
-  convert();
-  get('rates').textContent = t('checking');
-  snapshot = await chrome.runtime.sendMessage('rates').catch(() => null);
-  get('rates').textContent = snapshot ? rateLabel(snapshot.date) : t('noRates');
   convert();
 }
 

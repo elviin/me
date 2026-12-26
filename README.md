@@ -124,6 +124,8 @@ Larger estimates use workdays, work months and years of 12 work months. The tota
 
 ME supports 30 currency codes including EUR, USD, GBP, CZK, PLN, CHF, JPY and INR. The background worker checks [Frankfurter’s ECB feed](https://frankfurter.dev/) on demand, reusing a successful response for six hours. [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) normally update on working days. The displayed date is the publication date. Card fees, spreads and intraday movement can change the final amount.
 
+Prices in your income currency appear without looking up exchange rates. The first foreign price on a page or in the toolbar calculator triggers a lookup. ME shares one request across tabs and calculates each conversion factor once per page and rate table. A usable cached table remains available during refresh.
+
 After a failed request, ME retries on the next use after an hour. It accepts a cached table up to seven days old. Missing rates suppress affected conversions. Prices in the income currency still work offline.
 
 For prices such as **19 998,-** without a currency symbol, ME uses CZK when the shop declares CZK in its price metadata or when the site uses a `.cz` domain and provides no currency. Explicit currency symbols and codes take precedence over the domain.

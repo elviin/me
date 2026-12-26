@@ -4,7 +4,12 @@ import { latestRates, rateUpdate } from './rates.js';
 
 let pending;
 function rates() {
-  pending ??= latestRates(chrome.storage.local, fetch).finally(() => { pending = null; });
+  // Serve a usable table immediately, but share the refresh until it finishes.
+  // Changes to the saved table reach open shops via storage.onChanged below.
+  pending ??= new Promise((resolve, reject) => {
+    latestRates(chrome.storage.local, fetch, Date.now(), resolve)
+      .then(resolve, reject).finally(() => { pending = null; });
+  });
   return pending;
 }
 
@@ -23,7 +28,7 @@ async function configuration(sender, parentOrigin) {
   if (!prefs) return null;
   const { plan, appearance, language } = prefs;
   if (!plan) return null;
-  return { plan, snapshot: await rates(), appearance, language };
+  return { plan, appearance, language };
 }
 
 let toolbarTheme;

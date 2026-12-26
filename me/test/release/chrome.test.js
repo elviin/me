@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { messages } from '../../source/i18n.js';
 import { openPackage, policy, sample, shop, zip } from './fixture.js';
 
@@ -134,6 +135,70 @@ test('fresh ZIP installation, local budget, reviewer page, site controls and per
   assert.equal(await edit.locator('[name=badgeRadius]').inputValue(),'2');
   assert.equal(await edit.getByRole('radio',{name:'% of balance'}).isChecked(),true);
   assert.equal(await edit.locator('#mode').inputValue(),'only');
+});
+
+test('only foreign prices request rates, shared across prices, tabs and the popup', async t => {
+  const { context, worker, base, set, close } = await openPackage();
+  t.after(close);
+  await set({profile:sample});
+  await worker.evaluate(async () => {
+    await chrome.storage.local.remove('fx');
+    const original = self.fetch;
+    self.counts = { lookups:0, requests:0 };
+    chrome.runtime.onMessage.addListener(message => {
+      if (message === 'rates') self.counts.lookups++;
+    });
+    self.fetch = async (url, options) => {
+      if (!String(url).startsWith('https://api.frankfurter.dev/')) return original(url, options);
+      self.counts.requests++;
+      const rate = await new Promise(resolve => { self.finishRates = resolve; });
+      return Response.json([{ date:new Date().toISOString().slice(0,10), base:'EUR', quote:'USD', rate }]);
+    };
+  });
+  const counts = () => worker.evaluate(() => self.counts);
+  const page = await context.newPage();
+  await context.route('https://prices.example/**', route => route.fulfill({
+    contentType:'text/html; charset=utf-8', body:'<main>' + '<p>€50</p>'.repeat(100) + '</main>',
+  }));
+  await page.goto('https://prices.example/');
+  await page.locator('main [data-me-time]').nth(99).waitFor();
+  const first = await page.locator('main [data-me-time]').first().elementHandle();
+  const popup = await context.newPage();
+  await popup.goto(base + '/popup.html');
+  await popup.locator('#time').getByText(/workday/).waitFor();
+  assert.deepEqual(await counts(), { lookups:0, requests:0 });
+
+  // Hold the response until both tabs have displayed their local prices.
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<p>US$100</p>'.repeat(100)));
+  const other = await context.newPage();
+  await other.goto('https://prices.example/mixed');
+  await other.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<p>US$100</p><div>€25</div>'));
+  await other.locator('div [data-me-time]').waitFor();
+  await popup.locator('#currency').selectOption('USD');
+  for (let i = 0; i < 100 && (await counts()).lookups < 3; i++) await delay(25);
+  assert.deepEqual(await counts(), { lookups:3, requests:1 });
+  assert.equal(await page.locator('[data-me-time]').count(),100);
+  await worker.evaluate(() => self.finishRates(2));
+  await page.locator('[data-me-time]').nth(199).waitFor();
+  await other.locator('body > p [data-me-time]').waitFor();
+  await popup.locator('#rates').getByText(/ECB reference/).waitFor();
+  assert.ok(await first.evaluate(el => el.isConnected));
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div>US$50</div>'));
+  await page.locator('div [data-me-time]').waitFor();
+  assert.deepEqual(await counts(), { lookups:3, requests:1 });
+
+  // A refresh is due but the cached quote is still usable. The popup must
+  // show it before the network responds, then adopt the replacement.
+  await worker.evaluate(async () => {
+    const { fx } = await chrome.storage.local.get('fx');
+    await chrome.storage.local.set({ fx:{ ...fx, retryAfter:0 } });
+  });
+  await popup.reload();
+  await popup.locator('#currency').selectOption('USD');
+  await popup.locator('#time').getByText('1 workday', {exact:true}).waitFor();
+  assert.deepEqual(await counts(), { lookups:4, requests:2 });
+  await worker.evaluate(() => self.finishRates(1));
+  await popup.locator('#time').getByText('2 workdays', {exact:true}).waitFor();
 });
 
 test('legacy budgets load and protected settings fail closed without the helper', async t => {

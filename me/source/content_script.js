@@ -1,16 +1,13 @@
-import { clearBadges, showBadges } from './scanner.js';
+import { clearBadges, showBadges, updateRates } from './scanner.js';
 import { isProjectPage } from './sites.js';
-import { sameRates } from './rates.js';
 import './toolbar.js';
 
 const embedded = window !== window.top;
 let generation = 0;
 let projectPage;
-let settings;
 
 async function refresh() {
   const current = ++generation;
-  settings = undefined;
   clearBadges();
   projectPage = isProjectPage(location);
   if (projectPage) return;
@@ -21,19 +18,13 @@ async function refresh() {
     type: 'configuration', parentOrigin: embedded ? location.ancestorOrigins[0] : null,
   }).catch(() => null);
   if (current !== generation) return;
-  settings = result;
-  showBadges(settings);
+  showBadges(result, () => chrome.runtime.sendMessage('rates'));
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!embedded && message === 'hostname') respond(isProjectPage(location) ? null : location.hostname);
   if (message === 'refresh') refresh();
-  // The requesting tab receives the same rates with its configuration.
-  if (message?.type === 'ratesChanged' && settings && !sameRates(settings.snapshot, message.snapshot)) {
-    settings.snapshot = message.snapshot;
-    clearBadges();
-    showBadges(settings);
-  }
+  if (message?.type === 'ratesChanged') updateRates(message.snapshot);
 });
 
 // GitHub can change repositories without loading a new document. Keep the

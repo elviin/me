@@ -393,8 +393,8 @@ test('unpacked extension from first run through a dynamic checkout', { timeout: 
   await count(4);
   await store.bringToFront();
   await popup.reload();
-  await popup.locator('#rates').getByText(/ECB reference/).waitFor();
   await popup.locator('#currency').selectOption('USD');
+  await popup.locator('#rates').getByText(/ECB reference/).waitFor();
   await popup.locator('#amount').fill('12');
   assert.equal(await popup.locator('#time').innerText(), '1h 39m');
   await popup.locator('#amount').fill('1200');
